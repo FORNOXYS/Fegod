@@ -1,6 +1,7 @@
 mod bot;
 mod config;
 mod discord;
+mod github;
 mod http;
 mod providers;
 
@@ -49,7 +50,8 @@ async fn main() {
             cfg.bot_token,
             cfg.command_channel_id.map(serenity::ChannelId::new),
             cfg.feature_request_channel_id.map(serenity::ChannelId::new),
-            cfg.github_token,
+            cfg.github_app_id,
+            cfg.github_private_key,
             cfg.github_repo,
         )
         .await

@@ -10,8 +10,10 @@ pub struct Data {
     pub command_channel_id: Option<serenity::ChannelId>,
     /// If set, /feature-request and /bug-report are restricted to this channel.
     pub feature_request_channel_id: Option<serenity::ChannelId>,
-    /// GitHub personal access token for creating issues.
-    pub github_token: Option<String>,
+    /// GitHub App ID (numeric ID or client ID string like Iv1.xxx).
+    pub github_app_id: Option<String>,
+    /// GitHub App private key PEM content.
+    pub github_private_key: Option<String>,
     /// GitHub repo in "owner/repo" format.
     pub github_repo: Option<String>,
 }
@@ -39,7 +41,7 @@ pub(crate) async fn check_command_channel(ctx: Context<'_>) -> Result<bool, Erro
     Ok(false)
 }
 
-/// Rejects the command if not in the configured feature-request channel.
+/// Rejects the command if not in the configured issue channel.
 pub(crate) async fn check_issue_channel(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(allowed) = ctx.data().feature_request_channel_id else {
         return Ok(true);
@@ -75,7 +77,8 @@ pub async fn build_framework(
     bot_token: String,
     command_channel_id: Option<serenity::ChannelId>,
     feature_request_channel_id: Option<serenity::ChannelId>,
-    github_token: Option<String>,
+    github_app_id: Option<String>,
+    github_private_key: Option<String>,
     github_repo: Option<String>,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
@@ -94,7 +97,8 @@ pub async fn build_framework(
                     public_url,
                     command_channel_id,
                     feature_request_channel_id,
-                    github_token,
+                    github_app_id,
+                    github_private_key,
                     github_repo,
                 })
             })

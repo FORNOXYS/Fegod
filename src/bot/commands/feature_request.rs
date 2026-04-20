@@ -24,7 +24,7 @@ pub async fn feature_request(
 
     channel_id.say(ctx.serenity_context(), &discord_msg).await?;
 
-    let github_url = create_github_issue(ctx, &request, &author.name).await?;
+    let github_url = open_github_issue(ctx, &request, &author.name).await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -44,35 +44,40 @@ pub async fn feature_request(
     Ok(())
 }
 
-async fn create_github_issue(
+async fn open_github_issue(
     ctx: Context<'_>,
     request: &str,
     author_name: &str,
 ) -> Result<Option<String>, Error> {
     let data = ctx.data();
-    let (Some(token), Some(repo)) = (&data.github_token, &data.github_repo) else {
+    let (Some(app_id), Some(private_key), Some(repo)) = (
+        &data.github_app_id,
+        &data.github_private_key,
+        &data.github_repo,
+    ) else {
         return Ok(None);
     };
 
+    let title = format!("Feature: {}", request.chars().take(80).collect::<String>());
     let body = format!(
         "**Requested by:** {}\n\n**Description:**\n{}",
         author_name, request
     );
 
-    let resp = data
-        .http_client
-        .post(format!("https://api.github.com/repos/{}/issues", repo))
-        .header("Authorization", format!("token {}", token))
-        .header("Accept", "application/vnd.github.v3+json")
-        .header("User-Agent", "fegod-discord-bot")
-        .json(&serde_json::json!({
-            "title": format!("Feature: {}", request.chars().take(80).collect::<String>()),
-            "body": body,
-            "labels": ["enhancement"],
-        }))
-        .send()
-        .await?;
+    let url = crate::github::create_issue(
+        &data.http_client,
+        app_id,
+        private_key,
+        repo,
+        &title,
+        &body,
+        &["enhancement"],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("GitHub issue creation failed: {}", e);
+        e
+    })?;
 
-    let json: serde_json::Value = resp.json().await?;
-    Ok(json["html_url"].as_str().map(str::to_string))
+    Ok(Some(url))
 }

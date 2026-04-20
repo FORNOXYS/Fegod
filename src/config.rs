@@ -5,7 +5,8 @@ pub struct Config {
     pub public_url: String,
     pub command_channel_id: Option<u64>,
     pub feature_request_channel_id: Option<u64>,
-    pub github_token: Option<String>,
+    pub github_app_id: Option<String>,
+    pub github_private_key: Option<String>,
     pub github_repo: Option<String>,
 }
 
@@ -22,7 +23,8 @@ impl Config {
             optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
         let feature_request_channel_id =
             optional("DISCORD_FEATURE_REQUEST_CHANNEL_ID").and_then(|v| v.parse().ok());
-        let github_token = optional("GITHUB_TOKEN");
+        let github_app_id = optional("GITHUB_APP_ID");
+        let github_private_key = optional("GITHUB_APP_PRIVATE_KEY");
         let github_repo = optional("GITHUB_REPO");
 
         Self {
@@ -32,7 +34,8 @@ impl Config {
             public_url,
             command_channel_id,
             feature_request_channel_id,
-            github_token,
+            github_app_id,
+            github_private_key,
             github_repo,
         }
     }
@@ -51,9 +54,11 @@ impl Config {
             None => tracing::info!("Feature request channel: not configured"),
         }
 
-        match &self.github_repo {
-            Some(repo) => tracing::info!("GitHub integration   : {}", repo),
-            None => tracing::info!("GitHub integration   : disabled"),
+        match (&self.github_app_id, &self.github_repo) {
+            (Some(app_id), Some(repo)) => {
+                tracing::info!("GitHub integration   : app {} → {}", app_id, repo)
+            }
+            _ => tracing::info!("GitHub integration   : disabled"),
         }
     }
 }

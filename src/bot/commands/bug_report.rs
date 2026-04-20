@@ -27,7 +27,7 @@ pub async fn bug_report(
 
     channel_id.say(ctx.serenity_context(), &discord_msg).await?;
 
-    let github_url = create_github_issue(ctx, &description, steps.as_deref(), &author.name).await?;
+    let github_url = open_github_issue(ctx, &description, steps.as_deref(), &author.name).await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -47,17 +47,22 @@ pub async fn bug_report(
     Ok(())
 }
 
-async fn create_github_issue(
+async fn open_github_issue(
     ctx: Context<'_>,
     description: &str,
     steps: Option<&str>,
     author_name: &str,
 ) -> Result<Option<String>, Error> {
     let data = ctx.data();
-    let (Some(token), Some(repo)) = (&data.github_token, &data.github_repo) else {
+    let (Some(app_id), Some(private_key), Some(repo)) = (
+        &data.github_app_id,
+        &data.github_private_key,
+        &data.github_repo,
+    ) else {
         return Ok(None);
     };
 
+    let title = format!("Bug: {}", description.chars().take(80).collect::<String>());
     let body = match steps {
         Some(s) => format!(
             "**Reported by:** {}\n\n**Description:**\n{}\n\n**Steps to reproduce:**\n{}",
@@ -69,20 +74,20 @@ async fn create_github_issue(
         ),
     };
 
-    let resp = data
-        .http_client
-        .post(format!("https://api.github.com/repos/{}/issues", repo))
-        .header("Authorization", format!("token {}", token))
-        .header("Accept", "application/vnd.github.v3+json")
-        .header("User-Agent", "fegod-discord-bot")
-        .json(&serde_json::json!({
-            "title": format!("Bug: {}", description.chars().take(80).collect::<String>()),
-            "body": body,
-            "labels": ["bug"],
-        }))
-        .send()
-        .await?;
+    let url = crate::github::create_issue(
+        &data.http_client,
+        app_id,
+        private_key,
+        repo,
+        &title,
+        &body,
+        &["bug"],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("GitHub issue creation failed: {}", e);
+        e
+    })?;
 
-    let json: serde_json::Value = resp.json().await?;
-    Ok(json["html_url"].as_str().map(str::to_string))
+    Ok(Some(url))
 }
