@@ -9,13 +9,35 @@ use crate::discord::{
 pub struct Data {
     pub http_client: reqwest::Client,
     pub discord_webhook_url: String,
+    /// If set, commands are only accepted from this channel.
+    pub allowed_channel_id: Option<serenity::ChannelId>,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
+/// Rejects the command with an ephemeral message if the channel is not allowed.
+async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
+    let Some(allowed) = ctx.data().allowed_channel_id else {
+        return Ok(true); // no restriction configured
+    };
+
+    if ctx.channel_id() == allowed {
+        return Ok(true);
+    }
+
+    ctx.send(
+        poise::CreateReply::default()
+            .content(format!("Commands can only be used in <#{}>.", allowed))
+            .ephemeral(true),
+    )
+    .await?;
+
+    Ok(false)
+}
+
 /// Check that the bot is online and responding.
-#[poise::command(slash_command)]
+#[poise::command(slash_command, check = "check_channel")]
 pub async fn ping(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say("Pong! Bot is online and watching status.claude.ai.")
         .await?;
@@ -23,7 +45,7 @@ pub async fn ping(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Send a test Claude status incident embed to the configured webhook channel.
-#[poise::command(slash_command)]
+#[poise::command(slash_command, check = "check_channel")]
 pub async fn test_status(ctx: Context<'_>) -> Result<(), Error> {
     let now = Utc::now().to_rfc3339();
 
@@ -73,7 +95,7 @@ pub async fn test_status(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Send a test Claude resolved incident embed to the configured webhook channel.
-#[poise::command(slash_command)]
+#[poise::command(slash_command, check = "check_channel")]
 pub async fn test_resolved(ctx: Context<'_>) -> Result<(), Error> {
     let now = Utc::now().to_rfc3339();
 
@@ -131,6 +153,7 @@ pub async fn build_framework(
     http_client: reqwest::Client,
     discord_webhook_url: String,
     bot_token: String,
+    allowed_channel_id: Option<serenity::ChannelId>,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -138,13 +161,14 @@ pub async fn build_framework(
             on_error: |err| on_error(err),
             ..Default::default()
         })
-        .setup(|ctx, _ready, framework| {
+        .setup(move |ctx, _ready, framework| {
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
                 tracing::info!("Slash commands registered globally");
                 Ok(Data {
                     http_client,
                     discord_webhook_url,
+                    allowed_channel_id,
                 })
             })
         })

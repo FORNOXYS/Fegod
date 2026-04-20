@@ -3,6 +3,7 @@ mod discord;
 mod providers;
 
 use axum::{routing::post, Router};
+use poise::serenity_prelude as serenity;
 use reqwest::Client;
 use std::net::SocketAddr;
 use tower_http::trace::TraceLayer;
@@ -33,10 +34,21 @@ async fn main() {
     let bot_token =
         std::env::var("DISCORD_BOT_TOKEN").expect("DISCORD_BOT_TOKEN env var must be set");
 
+    // Stored as u64 so it is Copy across the thread boundary.
+    let allowed_channel_raw: Option<u64> = std::env::var("DISCORD_ALLOWED_CHANNEL_ID")
+        .ok()
+        .and_then(|s| s.parse().ok());
+
+    if let Some(id) = allowed_channel_raw {
+        info!("Slash commands restricted to channel {}", id);
+    } else {
+        info!("No channel restriction — slash commands allowed everywhere");
+    }
+
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse().ok())
-        .unwrap_or(3000);
+        .unwrap_or(8080);
 
     let http_client = Client::new();
 
@@ -64,7 +76,14 @@ async fn main() {
     });
 
     let bot_task = tokio::spawn(async move {
-        if let Err(e) = commands::build_framework(http_client, discord_webhook_url, bot_token).await
+        let allowed_channel_id = allowed_channel_raw.map(serenity::ChannelId::new);
+        if let Err(e) = commands::build_framework(
+            http_client,
+            discord_webhook_url,
+            bot_token,
+            allowed_channel_id,
+        )
+        .await
         {
             tracing::error!("Discord bot error: {}", e);
         }
