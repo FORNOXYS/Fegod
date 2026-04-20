@@ -7,7 +7,7 @@ pub struct Data {
     pub discord_webhook_url: String,
     pub public_url: String,
     /// If set, commands are only accepted from this channel.
-    pub allowed_channel_id: Option<serenity::ChannelId>,
+    pub command_channel_id: Option<serenity::ChannelId>,
     /// If set, /feature-request forwards to this channel.
     pub feature_request_channel_id: Option<serenity::ChannelId>,
 }
@@ -17,7 +17,7 @@ pub type Context<'a> = poise::Context<'a, Data, Error>;
 
 /// Rejects the command with an ephemeral message if the channel is not allowed.
 pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
-    let Some(allowed) = ctx.data().allowed_channel_id else {
+    let Some(allowed) = ctx.data().command_channel_id else {
         return Ok(true);
     };
 
@@ -48,7 +48,7 @@ pub async fn build_framework(
     discord_webhook_url: String,
     public_url: String,
     bot_token: String,
-    allowed_channel_id: Option<serenity::ChannelId>,
+    command_channel_id: Option<serenity::ChannelId>,
     feature_request_channel_id: Option<serenity::ChannelId>,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
@@ -65,7 +65,7 @@ pub async fn build_framework(
                     http_client,
                     discord_webhook_url,
                     public_url,
-                    allowed_channel_id,
+                    command_channel_id,
                     feature_request_channel_id,
                 })
             })

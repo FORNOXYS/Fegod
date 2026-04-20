@@ -1,7 +1,19 @@
-use axum::Json;
+use axum::{routing::get, Json, Router};
 use chrono::Utc;
 use serde::Serialize;
-use utoipa::ToSchema;
+use utoipa::{OpenApi, ToSchema};
+
+pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+    Router::new().route("/health", get(health))
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(health),
+    components(schemas(HealthResponse)),
+    tags((name = "System", description = "Server health")),
+)]
+pub struct ApiDoc;
 
 #[derive(Serialize, ToSchema)]
 pub struct HealthResponse {
