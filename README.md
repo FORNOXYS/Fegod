@@ -1,6 +1,6 @@
 # Fegod Discord Bot
 
-A Rust webhook bridge that receives status page events (starting with [status.claude.ai](https://status.claude.ai)) and forwards them as formatted embeds to a Discord channel. Designed to support multiple status providers.
+A Rust-based Discord bot and webhook gateway for FORNOXYS. Currently bridges status page events (starting with [status.claude.ai](https://status.claude.ai)) to formatted Discord embeds, with room to grow into more features over time.
 
 ## How it works
 
@@ -24,8 +24,21 @@ Incidents and component status changes are rendered as color-coded Discord embed
 | Command | Description |
 |---|---|
 | `/ping` | Check the bot is online |
+| `/api-docs` | Show the API documentation URL (ephemeral) |
+| `/feature-request <text>` | Submit a feature request to the configured channel |
 | `/test-status` | Send a test investigating embed to the webhook channel |
 | `/test-resolved` | Send a test resolved embed to the webhook channel |
+
+## HTTP endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/` | Home page |
+| `GET` | `/redoc` | Interactive API documentation |
+| `GET` | `/health` | Health check (JSON) |
+| `GET` | `/assets/logo.png` | FORNOXYS horizontal logo |
+| `GET` | `/assets/logo-icon.png` | FORNOXYS round icon |
+| `POST` | `/webhook/claude` | Atlassian Statuspage webhook receiver |
 
 ## Requirements
 
@@ -50,7 +63,8 @@ Edit `.env`:
 ```env
 DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
 DISCORD_BOT_TOKEN=YOUR_BOT_TOKEN
-PORT=3000
+PUBLIC_URL=https://fegod-dc-bot.fornoxys.com
+PORT=8080
 ```
 
 **2. Get a Discord webhook URL**
@@ -61,10 +75,19 @@ Discord channel → **Edit Channel** → **Integrations** → **Webhooks** → *
 
 [discord.com/developers/applications](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token**. Enable the **applications.commands** scope when generating the invite URL.
 
-**4. Run**
+**4. Deploy**
+
+First-time (installs the systemd service):
 
 ```bash
-cargo run --release
+chmod +x deploy.sh
+./deploy.sh --install
+```
+
+Subsequent deploys (pull → build → restart):
+
+```bash
+./deploy.sh
 ```
 
 **5. Register the webhook on Statuspage**
@@ -74,6 +97,20 @@ Go to [status.claude.ai](https://status.claude.ai) → **Subscribe to updates** 
 ```
 https://YOUR_PUBLIC_HOST/webhook/claude
 ```
+
+Or use the `/api-docs` Discord command to get the URL.
+
+## Environment variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DISCORD_WEBHOOK_URL` | Yes | — | Discord channel webhook URL |
+| `DISCORD_BOT_TOKEN` | Yes | — | Bot token from Discord Developer Portal |
+| `PUBLIC_URL` | No | `http://localhost:<PORT>` | Public base URL, shown by `/api-docs` command |
+| `PORT` | No | `8080` | HTTP listen port |
+| `DISCORD_COMMAND_CHANNEL_ID` | No | — | Restrict slash commands to one channel |
+| `DISCORD_FEATURE_REQUEST_CHANNEL_ID` | No | — | Channel to receive `/feature-request` submissions |
+| `RUST_LOG` | No | `fegod_discord_bot=info,tower_http=debug` | Log filter |
 
 ## Supported providers
 
@@ -93,7 +130,7 @@ cargo build --release
 Test locally with a sample Atlassian Statuspage payload:
 
 ```bash
-curl -X POST http://localhost:3000/webhook/claude \
+curl -X POST http://localhost:8080/webhook/claude \
   -H "Content-Type: application/json" \
   -d '{
     "incident": {
