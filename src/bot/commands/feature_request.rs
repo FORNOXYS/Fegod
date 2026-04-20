@@ -1,28 +1,12 @@
 use crate::bot::{check_issue_channel, Context, Error};
 
-/// Submit a feature request — forwarded to the feature-request channel and filed as a GitHub issue.
+/// Submit a feature request — filed as a GitHub issue.
 #[poise::command(slash_command, check = "check_issue_channel")]
 pub async fn feature_request(
     ctx: Context<'_>,
     #[description = "Describe the feature you'd like"] request: String,
 ) -> Result<(), Error> {
-    let Some(channel_id) = ctx.data().issue_channel_id else {
-        ctx.send(
-            poise::CreateReply::default()
-                .content("❌ Feature requests are not configured on this bot.")
-                .ephemeral(true),
-        )
-        .await?;
-        return Ok(());
-    };
-
     let author = ctx.author();
-    let discord_msg = format!(
-        "**Feature Request** from <@{}> (`{}`):\n\n{}",
-        author.id, author.name, request
-    );
-
-    channel_id.say(ctx.serenity_context(), &discord_msg).await?;
 
     let github_url = open_github_issue(ctx, &request, &author.name).await?;
 

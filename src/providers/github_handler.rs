@@ -2,6 +2,7 @@ use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode, routi
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use utoipa::OpenApi;
 
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use crate::providers::github::{IssuePayload, PrPayload};
@@ -11,6 +12,28 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/webhook/github", post(handle_webhook))
 }
 
+#[derive(OpenApi)]
+#[openapi(
+    paths(handle_webhook),
+    tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
+)]
+pub struct ApiDoc;
+
+#[utoipa::path(
+    post,
+    path = "/webhook/github",
+    params(
+        ("x-github-event" = String, Header, description = "GitHub event type (`issues`, `pull_request`, `ping`)"),
+        ("x-hub-signature-256" = Option<String>, Header, description = "HMAC-SHA256 hex digest of the payload prefixed with `sha256=`"),
+    ),
+    responses(
+        (status = 200, description = "Event received and processed"),
+        (status = 400, description = "Missing or invalid `x-github-event` header or payload"),
+        (status = 401, description = "Signature verification failed"),
+        (status = 500, description = "Failed to forward event to Discord"),
+    ),
+    tag = "Webhooks"
+)]
 pub async fn handle_webhook(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -133,6 +156,11 @@ fn build_pr_message(payload: &PrPayload, now: &str) -> Option<WebhookMessage> {
 fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessage> {
     let issue = &payload.issue;
     let repo = &payload.repository;
+
+    // PRs fire both `pull_request` and `issues` events; skip the duplicate.
+    if issue.pull_request.is_some() {
+        return None;
+    }
 
     let (emoji, label, color) = match payload.action.as_str() {
         "opened" => ("🐛", "Issue opened", 0xE6A817_u32),

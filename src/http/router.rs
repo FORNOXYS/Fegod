@@ -25,6 +25,7 @@ pub fn build(state: AppState) -> Router {
     api_doc.info.version = env!("CARGO_PKG_VERSION").to_string();
     api_doc.merge(health::ApiDoc::openapi());
     api_doc.merge(providers::claude_handler::ApiDoc::openapi());
+    api_doc.merge(providers::github_handler::ApiDoc::openapi());
 
     Router::new()
         .merge(home::routes())
