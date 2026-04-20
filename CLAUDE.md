@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> For contribution workflow, branch naming, commit conventions, and the release process, see [CONTRIBUTE.md](CONTRIBUTE.md).
+
 ## First-time setup
 
 After cloning, activate the committed git hooks:
@@ -102,14 +104,14 @@ src/
     logos/                  — PNG logo files (embedded at compile time)
 ```
 
-**Adding a new slash command:**
+**Adding a new slash command** (see [CONTRIBUTE.md §New slash command](CONTRIBUTE.md#new-slash-command)):
 
 1. Create `src/bot/commands/<name>.rs` with the `#[poise::command]` function
 2. Import `use crate::bot::{check_channel, Context, Error};`
 3. Add `mod <name>;` and `pub use <name>::<name>;` in `src/bot/commands/mod.rs`
 4. Add `<name>()` to the `vec!` in `all()`
 
-**Adding a new status provider:**
+**Adding a new status provider** (see [CONTRIBUTE.md §New status provider](CONTRIBUTE.md#new-status-provider)):
 
 1. Add `providers/<name>.rs` — deserialization types
 2. Add `providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`
@@ -122,3 +124,14 @@ src/
 - **Component** (`payload.component` is `Some`) — renders old→new status transition via `ComponentUpdate`
 
 Embed colors: incident `status` takes priority (investigating/identified/monitoring/resolved), then `impact` (critical/major/minor/maintenance). Component colors use only the new `status`.
+
+## Contribution & Version Control
+
+See [CONTRIBUTE.md](CONTRIBUTE.md) for:
+
+- Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`)
+- Conventional commit format and types
+- PR workflow (open against `main`; squash-merge preferred)
+- Release process (bump `Cargo.toml` → fast-forward `release` → tag `vX.Y.Z`)
+- Semantic versioning policy
+- Code standards enforced by the pre-commit hook
