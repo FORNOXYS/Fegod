@@ -7,9 +7,9 @@ Wants=network-online.target
 Type=simple
 # Change this to match your EC2 user (ec2-user, ubuntu, etc.)
 User=ubuntu
-WorkingDirectory=%h/Fegod-Discord-bot
-EnvironmentFile=%h/Fegod-Discord-bot/.env
-ExecStart=%h/Fegod-Discord-bot/target/release/fegod-discord-bot
+WorkingDirectory=/home/ubuntu/Fegod-Discord-bot
+EnvironmentFile=/home/ubuntu/Fegod-Discord-bot/.env
+ExecStart=/home/ubuntu/Fegod-Discord-bot/target/release/fegod-discord-bot
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
