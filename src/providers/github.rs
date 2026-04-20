@@ -55,6 +55,8 @@ pub struct Issue {
     pub user: GitHubUser,
     pub body: Option<String>,
     pub labels: Vec<IssueLabel>,
+    /// Present when the "issue" is actually a pull request.
+    pub pull_request: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
