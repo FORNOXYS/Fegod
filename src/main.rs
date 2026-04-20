@@ -1,6 +1,7 @@
 mod bot;
 mod config;
 mod discord;
+mod github;
 mod http;
 mod providers;
 
@@ -13,7 +14,11 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 #[derive(Clone)]
 pub struct AppState {
     pub client: Client,
-    pub discord_webhook_url: String,
+    pub claude_status_webhook_url: String,
+    /// Discord webhook URL for the GitHub status channel.
+    pub github_webhook_url: Option<String>,
+    /// Secret for verifying X-Hub-Signature-256 from GitHub.
+    pub github_webhook_secret: Option<String>,
 }
 
 #[tokio::main]
@@ -27,7 +32,9 @@ async fn main() {
     let http_client = Client::new();
     let state = AppState {
         client: http_client.clone(),
-        discord_webhook_url: cfg.discord_webhook_url.clone(),
+        claude_status_webhook_url: cfg.claude_status_webhook_url.clone(),
+        github_webhook_url: cfg.github_webhook_url,
+        github_webhook_secret: cfg.github_webhook_secret,
     };
 
     let app = http::router::build(state).layer(TraceLayer::new_for_http());
@@ -44,11 +51,14 @@ async fn main() {
     let bot_task = tokio::spawn(async move {
         if let Err(e) = bot::build_framework(
             http_client,
-            cfg.discord_webhook_url,
+            cfg.claude_status_webhook_url,
             cfg.public_url,
             cfg.bot_token,
             cfg.command_channel_id.map(serenity::ChannelId::new),
-            cfg.feature_request_channel_id.map(serenity::ChannelId::new),
+            cfg.issue_channel_id.map(serenity::ChannelId::new),
+            cfg.github_app_id,
+            cfg.github_private_key,
+            cfg.github_repo,
         )
         .await
         {

@@ -10,35 +10,35 @@ status provider  →  POST /webhook/<provider>  →  Discord channel webhook
 
 Incidents and component status changes are rendered as color-coded Discord embeds:
 
-| Status | Color |
-|---|---|
-| Investigating | 🔵 Blue |
-| Identified | ⚠️ Amber |
-| Monitoring | 🟣 Purple |
-| Partial Outage | 🟠 Orange |
-| Major Outage | 🔴 Red |
-| Resolved / Operational | ✅ Green |
+| Status                 | Color    |
+| ---------------------- | -------- |
+| Investigating          | 🔵 Blue   |
+| Identified             | ⚠️ Amber  |
+| Monitoring             | 🟣 Purple |
+| Partial Outage         | 🟠 Orange |
+| Major Outage           | 🔴 Red    |
+| Resolved / Operational | ✅ Green  |
 
 ## Slash commands
 
-| Command | Description |
-|---|---|
-| `/ping` | Check the bot is online |
-| `/api-docs` | Show the API documentation URL (ephemeral) |
-| `/feature-request <text>` | Submit a feature request to the configured channel |
-| `/test-status` | Send a test investigating embed to the webhook channel |
-| `/test-resolved` | Send a test resolved embed to the webhook channel |
+| Command                   | Description                                            |
+| ------------------------- | ------------------------------------------------------ |
+| `/ping`                   | Check the bot is online                                |
+| `/api-docs`               | Show the API documentation URL (ephemeral)             |
+| `/feature-request <text>` | Submit a feature request to the configured channel     |
+| `/test-status`            | Send a test investigating embed to the webhook channel |
+| `/test-resolved`          | Send a test resolved embed to the webhook channel      |
 
 ## HTTP endpoints
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/` | Home page |
-| `GET` | `/redoc` | Interactive API documentation |
-| `GET` | `/health` | Health check (JSON) |
-| `GET` | `/assets/logo.png` | FORNOXYS horizontal logo |
-| `GET` | `/assets/logo-icon.png` | FORNOXYS round icon |
-| `POST` | `/webhook/claude` | Atlassian Statuspage webhook receiver |
+| Method | Path                    | Description                           |
+| ------ | ----------------------- | ------------------------------------- |
+| `GET`  | `/`                     | Home page                             |
+| `GET`  | `/redoc`                | Interactive API documentation         |
+| `GET`  | `/health`               | Health check (JSON)                   |
+| `GET`  | `/assets/logo.png`      | FORNOXYS horizontal logo              |
+| `GET`  | `/assets/logo-icon.png` | FORNOXYS round icon                   |
+| `POST` | `/webhook/claude`       | Atlassian Statuspage webhook receiver |
 
 ## Requirements
 
@@ -61,7 +61,7 @@ cp .env.example .env
 Edit `.env`:
 
 ```env
-DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
+DISCORD_CLAUDE_STATUS_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
 DISCORD_BOT_TOKEN=YOUR_BOT_TOKEN
 PUBLIC_URL=https://fegod-dc-bot.fornoxys.com
 PORT=8080
@@ -102,20 +102,20 @@ Or use the `/api-docs` Discord command to get the URL.
 
 ## Environment variables
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `DISCORD_WEBHOOK_URL` | Yes | — | Discord channel webhook URL |
-| `DISCORD_BOT_TOKEN` | Yes | — | Bot token from Discord Developer Portal |
-| `PUBLIC_URL` | No | `http://localhost:<PORT>` | Public base URL, shown by `/api-docs` command |
-| `PORT` | No | `8080` | HTTP listen port |
-| `DISCORD_COMMAND_CHANNEL_ID` | No | — | Restrict slash commands to one channel |
-| `DISCORD_FEATURE_REQUEST_CHANNEL_ID` | No | — | Channel to receive `/feature-request` submissions |
-| `RUST_LOG` | No | `fegod_discord_bot=info,tower_http=debug` | Log filter |
+| Variable                            | Required | Default                                   | Description                                       |
+| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------- |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL                       |
+| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal           |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs` command     |
+| `PORT`                              | No       | `8080`                                    | HTTP listen port                                  |
+| `DISCORD_COMMAND_CHANNEL_ID`        | No       | —                                         | Restrict slash commands to one channel            |
+| `DISCORD_ISSUE_CHANNEL_ID`          | No       | —                                         | Channel to receive `/feature-request` submissions |
+| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                        |
 
 ## Supported providers
 
-| Provider | Route |
-|---|---|
+| Provider                                | Route                  |
+| --------------------------------------- | ---------------------- |
 | Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` |
 
 ## Development

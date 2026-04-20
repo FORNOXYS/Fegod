@@ -1,4 +1,5 @@
 mod api_docs;
+mod bug_report;
 mod feature_request;
 mod help;
 mod ping;
@@ -6,6 +7,7 @@ mod test_resolved;
 mod test_status;
 
 pub use api_docs::api_docs;
+pub use bug_report::bug_report;
 pub use feature_request::feature_request;
 pub use help::help;
 pub use ping::ping;
@@ -20,6 +22,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         ping(),
         api_docs(),
         feature_request(),
+        bug_report(),
         test_status(),
         test_resolved(),
     ]
