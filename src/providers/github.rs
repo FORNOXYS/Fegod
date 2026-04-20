@@ -59,6 +59,24 @@ pub struct Issue {
     pub pull_request: Option<serde_json::Value>,
 }
 
+impl Issue {
+    /// Returns true if this issue is actually a pull request.
+    ///
+    /// GitHub fires `issues` events for PRs, and usually includes a `pull_request`
+    /// field. As a fallback, we also check the `html_url` — PR URLs always contain
+    /// `/pull/{number}` while issue URLs use `/issues/{number}`.
+    pub fn is_pull_request(&self) -> bool {
+        if self.pull_request.is_some() {
+            return true;
+        }
+        self.html_url
+            .split_once("/pull/")
+            .and_then(|(_, rest)| rest.chars().next())
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false)
+    }
+}
+
 #[derive(Deserialize)]
 pub struct IssuePayload {
     pub action: String,

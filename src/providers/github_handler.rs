@@ -158,7 +158,7 @@ fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessa
     let repo = &payload.repository;
 
     // PRs fire both `pull_request` and `issues` events; skip the duplicate.
-    if issue.pull_request.is_some() {
+    if issue.is_pull_request() {
         return None;
     }
 
