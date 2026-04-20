@@ -13,6 +13,10 @@ pub async fn logo_icon() -> Response<axum::body::Body> {
     png_response(LOGO_ICON)
 }
 
+pub async fn favicon() -> Response<axum::body::Body> {
+    png_response(LOGO_ICON)
+}
+
 fn png_response(bytes: &'static [u8]) -> Response<axum::body::Body> {
     Response::builder()
         .status(StatusCode::OK)
