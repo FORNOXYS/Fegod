@@ -2,6 +2,7 @@ use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode, routi
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use utoipa::OpenApi;
 
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use crate::providers::github::{IssuePayload, PrPayload};
@@ -11,6 +12,28 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/webhook/github", post(handle_webhook))
 }
 
+#[derive(OpenApi)]
+#[openapi(
+    paths(handle_webhook),
+    tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
+)]
+pub struct ApiDoc;
+
+#[utoipa::path(
+    post,
+    path = "/webhook/github",
+    params(
+        ("x-github-event" = String, Header, description = "GitHub event type (`issues`, `pull_request`, `ping`)"),
+        ("x-hub-signature-256" = Option<String>, Header, description = "HMAC-SHA256 hex digest of the payload prefixed with `sha256=`"),
+    ),
+    responses(
+        (status = 200, description = "Event received and processed"),
+        (status = 400, description = "Missing or invalid `x-github-event` header or payload"),
+        (status = 401, description = "Signature verification failed"),
+        (status = 500, description = "Failed to forward event to Discord"),
+    ),
+    tag = "Webhooks"
+)]
 pub async fn handle_webhook(
     State(state): State<AppState>,
     headers: HeaderMap,
