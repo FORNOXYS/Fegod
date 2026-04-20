@@ -8,6 +8,10 @@ pub struct Config {
     pub github_app_id: Option<String>,
     pub github_private_key: Option<String>,
     pub github_repo: Option<String>,
+    /// Discord webhook URL for the GitHub status channel.
+    pub github_webhook_url: Option<String>,
+    /// Secret used to verify X-Hub-Signature-256 from GitHub.
+    pub github_webhook_secret: Option<String>,
 }
 
 impl Config {
@@ -26,6 +30,8 @@ impl Config {
         let github_app_id = optional("GITHUB_APP_ID");
         let github_private_key = optional("GITHUB_APP_PRIVATE_KEY");
         let github_repo = optional("GITHUB_REPO");
+        let github_webhook_url = optional("DISCORD_GITHUB_WEBHOOK_URL");
+        let github_webhook_secret = optional("GITHUB_WEBHOOK_SECRET");
 
         Self {
             discord_webhook_url,
@@ -37,6 +43,8 @@ impl Config {
             github_app_id,
             github_private_key,
             github_repo,
+            github_webhook_url,
+            github_webhook_secret,
         }
     }
 
@@ -56,9 +64,21 @@ impl Config {
 
         match (&self.github_app_id, &self.github_repo) {
             (Some(app_id), Some(repo)) => {
-                tracing::info!("GitHub integration   : app {} → {}", app_id, repo)
+                tracing::info!("GitHub App           : app {} → {}", app_id, repo)
             }
-            _ => tracing::info!("GitHub integration   : disabled"),
+            _ => tracing::info!("GitHub App           : disabled"),
+        }
+
+        match &self.github_webhook_url {
+            Some(_) => tracing::info!(
+                "GitHub status channel: configured (secret: {})",
+                if self.github_webhook_secret.is_some() {
+                    "yes"
+                } else {
+                    "no"
+                }
+            ),
+            None => tracing::info!("GitHub status channel: disabled"),
         }
     }
 }

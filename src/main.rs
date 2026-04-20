@@ -15,6 +15,10 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 pub struct AppState {
     pub client: Client,
     pub discord_webhook_url: String,
+    /// Discord webhook URL for the GitHub status channel.
+    pub github_webhook_url: Option<String>,
+    /// Secret for verifying X-Hub-Signature-256 from GitHub.
+    pub github_webhook_secret: Option<String>,
 }
 
 #[tokio::main]
@@ -29,6 +33,8 @@ async fn main() {
     let state = AppState {
         client: http_client.clone(),
         discord_webhook_url: cfg.discord_webhook_url.clone(),
+        github_webhook_url: cfg.github_webhook_url,
+        github_webhook_secret: cfg.github_webhook_secret,
     };
 
     let app = http::router::build(state).layer(TraceLayer::new_for_http());
