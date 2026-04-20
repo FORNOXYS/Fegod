@@ -157,6 +157,11 @@ fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessa
     let issue = &payload.issue;
     let repo = &payload.repository;
 
+    // PRs fire both `pull_request` and `issues` events; skip the duplicate.
+    if issue.pull_request.is_some() {
+        return None;
+    }
+
     let (emoji, label, color) = match payload.action.as_str() {
         "opened" => ("🐛", "Issue opened", 0xE6A817_u32),
         "reopened" => ("🔄", "Issue reopened", 0xF39C12_u32),
