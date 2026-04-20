@@ -95,6 +95,7 @@ main ─────────────────────────
    # Edit Cargo.toml: version = "X.Y.Z"
    cargo check  # updates Cargo.lock
    git commit -m "chore: bump version to X.Y.Z for release"
+   # If Cargo.lock changed, include it in the commit as well
    ```
 3. Fast-forward `release` to the release commit:
    ```bash
