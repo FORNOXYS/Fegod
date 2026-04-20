@@ -58,7 +58,8 @@ pub async fn claude_status_webhook(
         return StatusCode::OK;
     };
 
-    if let Err(e) = discord::send_webhook(&state.client, &state.discord_webhook_url, &message).await
+    if let Err(e) =
+        discord::send_webhook(&state.client, &state.claude_status_webhook_url, &message).await
     {
         error!("Failed to send Discord webhook: {}", e);
         return StatusCode::INTERNAL_SERVER_ERROR;

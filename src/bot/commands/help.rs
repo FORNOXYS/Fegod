@@ -1,7 +1,7 @@
-use crate::bot::{check_channel, Context, Error};
+use crate::bot::{Context, Error};
 
 /// Show all available commands and how to use them.
-#[poise::command(slash_command, check = "check_channel")]
+#[poise::command(slash_command)]
 pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
     ctx.send(
         poise::CreateReply::default()
@@ -17,7 +17,12 @@ pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
                     )
                     .field(
                         "/feature-request `<text>`",
-                        "Submit a feature request. Your message is forwarded to the team channel.",
+                        "Submit a feature request (use in the feature-request channel).",
+                        false,
+                    )
+                    .field(
+                        "/bug-report `<description>` `[steps]`",
+                        "Report a bug (use in the feature-request channel).",
                         false,
                     )
                     .field(

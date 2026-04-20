@@ -216,7 +216,7 @@ Additional guidelines:
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-slash-command) quick-reference. In short:
 
 1. Create `src/bot/commands/<name>.rs` with `#[poise::command]`.
-2. Import `use crate::bot::{check_channel, Context, Error};`.
+2. Import `use crate::bot::{check_command_channel, Context, Error};`.
 3. Register in `src/bot/commands/mod.rs` (`mod`, `pub use`, and add to `all()`).
 
 ### New status provider

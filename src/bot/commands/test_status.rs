@@ -1,12 +1,12 @@
 use chrono::Utc;
 
-use crate::bot::{check_channel, Context, Error};
+use crate::bot::{check_command_channel, Context, Error};
 use crate::discord::{
     send_webhook, Embed, EmbedField, EmbedFooter, WebhookMessage, COLOR_INVESTIGATING,
 };
 
 /// Send a test Claude status incident embed to the configured webhook channel.
-#[poise::command(slash_command, check = "check_channel")]
+#[poise::command(slash_command, check = "check_command_channel")]
 pub async fn test_status(ctx: Context<'_>) -> Result<(), Error> {
     let now = Utc::now().to_rfc3339();
 
@@ -41,7 +41,7 @@ pub async fn test_status(ctx: Context<'_>) -> Result<(), Error> {
     };
 
     let data = ctx.data();
-    match send_webhook(&data.http_client, &data.discord_webhook_url, &message).await {
+    match send_webhook(&data.http_client, &data.claude_status_webhook_url, &message).await {
         Ok(_) => {
             ctx.say("✅ Test status embed sent to the webhook channel!")
                 .await?;

@@ -33,5 +33,6 @@ pub fn build(state: AppState) -> Router {
         .merge(health::routes())
         .merge(Redoc::with_url("/redoc", api_doc))
         .merge(providers::claude_handler::routes())
+        .merge(providers::github_handler::routes())
         .with_state(state)
 }
