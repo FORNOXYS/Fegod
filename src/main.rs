@@ -1,6 +1,6 @@
-mod commands;
+mod bot;
 mod discord;
-mod health;
+mod http;
 mod providers;
 
 use axum::{
@@ -27,15 +27,15 @@ pub struct AppState {
     info(
         title = "Fegod Discord Bot",
         version = "0.1.0",
-        description = "Webhook bridge: status.claude.ai → Discord channel embeds.",
+        description = "Discord bot and webhook gateway for FORNOXYS.",
         contact(name = "FORNOXYS", url = "https://github.com/FORNOXYS/Fegod-Discord-bot"),
     ),
     paths(
-        health::health,
-        providers::claude_handler::handle_webhook,
+        http::health::health,
+        providers::claude_handler::claude_status_webhook,
     ),
     components(schemas(
-        health::HealthResponse,
+        http::health::HealthResponse,
         providers::claude::WebhookPayload,
         providers::claude::Meta,
         providers::claude::Page,
@@ -69,20 +69,28 @@ async fn main() {
     let bot_token =
         std::env::var("DISCORD_BOT_TOKEN").expect("DISCORD_BOT_TOKEN env var must be set");
 
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8080);
+
+    let public_url =
+        std::env::var("PUBLIC_URL").unwrap_or_else(|_| format!("http://localhost:{port}"));
+
     let allowed_channel_raw: Option<u64> = std::env::var("DISCORD_ALLOWED_CHANNEL_ID")
         .ok()
         .and_then(|s| s.parse().ok());
+
+    let feature_request_channel_raw: Option<u64> =
+        std::env::var("DISCORD_FEATURE_REQUEST_CHANNEL_ID")
+            .ok()
+            .and_then(|s| s.parse().ok());
 
     if let Some(id) = allowed_channel_raw {
         info!("Slash commands restricted to channel {}", id);
     } else {
         info!("No channel restriction — slash commands allowed everywhere");
     }
-
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
 
     let http_client = Client::new();
 
@@ -92,14 +100,17 @@ async fn main() {
     };
 
     let app = Router::new()
+        .route("/", get(http::home::home))
+        .route("/assets/logo.png", get(http::logo::logo_hv))
+        .route("/assets/logo-icon.png", get(http::logo::logo_icon))
         .merge(Redoc::with_url("/redoc", ApiDoc::openapi()))
         // Add new providers as additional routes here, e.g.:
         //   .route("/webhook/github", post(providers::github_handler::handle_webhook))
         .route(
             "/webhook/claude",
-            post(providers::claude_handler::handle_webhook),
+            post(providers::claude_handler::claude_status_webhook),
         )
-        .route("/health", get(health::health))
+        .route("/health", get(http::health::health))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -114,11 +125,13 @@ async fn main() {
 
     let bot_task = tokio::spawn(async move {
         let allowed_channel_id = allowed_channel_raw.map(serenity::ChannelId::new);
-        if let Err(e) = commands::build_framework(
+        if let Err(e) = bot::build_framework(
             http_client,
             discord_webhook_url,
+            public_url,
             bot_token,
             allowed_channel_id,
+            feature_request_channel_raw.map(serenity::ChannelId::new),
         )
         .await
         {

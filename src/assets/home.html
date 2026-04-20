@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+   <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>Fegod Discord Bot</title>
+      <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
+      <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .card {
+      text-align: center;
+      padding: 3rem 4rem;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      max-width: 480px;
+      width: 90%;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: #f0f6fc;
+    }
+
+    p {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #8b949e;
+      margin-bottom: 2rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1.5rem;
+      background: #238636;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: 6px;
+      transition: background 0.15s;
+    }
+
+    .btn:hover { background: #2ea043; }
+
+    .footer {
+      margin-top: 2rem;
+      font-size: 0.8rem;
+      color: #484f58;
+    }
+
+    .footer a { color: #58a6ff; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    .logo { width: 180px; margin-bottom: 1.75rem; }
+  </style>
+   </head>
+   <body>
+      <div class="card">
+
+         <img class="logo" src="/assets/logo.png" alt="FORNOXYS" />
+         <h1>Fegod Discord Bot</h1>
+         <p>
+            A Discord bot and webhook gateway.<br>
+            See the API docs for available endpoints.
+         </p>
+         <a class="btn" href="/redoc">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+               <path
+                  d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528a.75.75 0 0 1-1.21.59L8 9.982l-4.79 3.636A.75.75 0 0 1 2 13.028V2.5z" />
+            </svg>
+            API Documentation
+         </a>
+         <div class="footer">
+            <a href="https://github.com/FORNOXYS/Fegod-Discord-bot"
+               target="_blank"
+               rel="noopener">GitHub</a>
+            &nbsp;·&nbsp;
+            <a href="/health">Health</a>
+         </div>
+      </div>
+   </body>
+</html>

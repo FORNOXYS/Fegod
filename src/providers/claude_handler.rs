@@ -21,7 +21,7 @@ use crate::{
     ),
     tag = "Webhooks"
 )]
-pub async fn handle_webhook(
+pub async fn claude_status_webhook(
     State(state): State<AppState>,
     Json(payload): Json<WebhookPayload>,
 ) -> StatusCode {
