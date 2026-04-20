@@ -1,14 +1,15 @@
 [Unit]
-Description=Fegod Discord Bot — status.claude.ai webhook bridge
+Description=Fegod Discord Bot
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
+# Change this to match your EC2 user (ec2-user, ubuntu, etc.)
 User=ec2-user
-WorkingDirectory=/home/ec2-user/Fegod-Discord-bot
-EnvironmentFile=/home/ec2-user/Fegod-Discord-bot/.env
-ExecStart=/home/ec2-user/Fegod-Discord-bot/target/release/fegod-discord-bot
+WorkingDirectory=/home/ubuntu/Fegod-Discord-bot
+EnvironmentFile=/home/ubuntu/Fegod-Discord-bot/.env
+ExecStart=/home/ubuntu/Fegod-Discord-bot/target/release/fegod-discord-bot
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
