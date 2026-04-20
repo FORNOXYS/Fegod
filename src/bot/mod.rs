@@ -8,14 +8,18 @@ pub struct Data {
     pub public_url: String,
     /// If set, commands are only accepted from this channel.
     pub command_channel_id: Option<serenity::ChannelId>,
-    /// If set, /feature-request forwards to this channel.
+    /// If set, /feature-request and /bug-report are restricted to this channel.
     pub feature_request_channel_id: Option<serenity::ChannelId>,
+    /// GitHub personal access token for creating issues.
+    pub github_token: Option<String>,
+    /// GitHub repo in "owner/repo" format.
+    pub github_repo: Option<String>,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
-/// Rejects the command with an ephemeral message if the channel is not allowed.
+/// Rejects the command if not in the configured command channel.
 pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(allowed) = ctx.data().command_channel_id else {
         return Ok(true);
@@ -35,6 +39,26 @@ pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
     Ok(false)
 }
 
+/// Rejects the command if not in the configured feature-request channel.
+pub(crate) async fn check_feature_channel(ctx: Context<'_>) -> Result<bool, Error> {
+    let Some(allowed) = ctx.data().feature_request_channel_id else {
+        return Ok(true);
+    };
+
+    if ctx.channel_id() == allowed {
+        return Ok(true);
+    }
+
+    ctx.send(
+        poise::CreateReply::default()
+            .content(format!("This command can only be used in <#{}>.", allowed))
+            .ephemeral(true),
+    )
+    .await?;
+
+    Ok(false)
+}
+
 pub fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFuture<'_, ()> {
     Box::pin(async move {
         if let Err(e) = poise::builtins::on_error(error).await {
@@ -43,6 +67,7 @@ pub fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFutu
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn build_framework(
     http_client: reqwest::Client,
     discord_webhook_url: String,
@@ -50,6 +75,8 @@ pub async fn build_framework(
     bot_token: String,
     command_channel_id: Option<serenity::ChannelId>,
     feature_request_channel_id: Option<serenity::ChannelId>,
+    github_token: Option<String>,
+    github_repo: Option<String>,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -67,6 +94,8 @@ pub async fn build_framework(
                     public_url,
                     command_channel_id,
                     feature_request_channel_id,
+                    github_token,
+                    github_repo,
                 })
             })
         })

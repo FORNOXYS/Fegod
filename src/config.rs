@@ -5,6 +5,8 @@ pub struct Config {
     pub public_url: String,
     pub command_channel_id: Option<u64>,
     pub feature_request_channel_id: Option<u64>,
+    pub github_token: Option<String>,
+    pub github_repo: Option<String>,
 }
 
 impl Config {
@@ -20,6 +22,8 @@ impl Config {
             optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
         let feature_request_channel_id =
             optional("DISCORD_FEATURE_REQUEST_CHANNEL_ID").and_then(|v| v.parse().ok());
+        let github_token = optional("GITHUB_TOKEN");
+        let github_repo = optional("GITHUB_REPO");
 
         Self {
             discord_webhook_url,
@@ -28,6 +32,8 @@ impl Config {
             public_url,
             command_channel_id,
             feature_request_channel_id,
+            github_token,
+            github_repo,
         }
     }
 
@@ -43,6 +49,11 @@ impl Config {
         match self.feature_request_channel_id {
             Some(id) => tracing::info!("Feature request channel: {}", id),
             None => tracing::info!("Feature request channel: not configured"),
+        }
+
+        match &self.github_repo {
+            Some(repo) => tracing::info!("GitHub integration   : {}", repo),
+            None => tracing::info!("GitHub integration   : disabled"),
         }
     }
 }
