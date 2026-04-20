@@ -11,6 +11,16 @@ use crate::{
     AppState,
 };
 
+#[utoipa::path(
+    post,
+    path = "/webhook/claude",
+    request_body = WebhookPayload,
+    responses(
+        (status = 200, description = "Event received and forwarded to Discord"),
+        (status = 500, description = "Failed to forward event to Discord"),
+    ),
+    tag = "Webhooks"
+)]
 pub async fn handle_webhook(
     State(state): State<AppState>,
     Json(payload): Json<WebhookPayload>,

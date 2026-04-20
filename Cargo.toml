@@ -1,7 +1,7 @@
 [package]
 edition = "2021"
 name = "fegod-discord-bot"
-version = "0.1.0"
+version = "0.2.0"
 
 [dependencies]
 anyhow = "1"
@@ -17,6 +17,8 @@ tokio = {version = "1", features = ["full"]}
 tower-http = {version = "0.5", features = ["trace"]}
 tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
+utoipa = {version = "4", features = ["axum_extras", "chrono"]}
+utoipa-redoc = {version = "4", features = ["axum"]}
 
 [profile.release]
 codegen-units = 4
