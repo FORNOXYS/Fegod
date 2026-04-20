@@ -34,7 +34,7 @@ pub async fn test_resolved(ctx: Context<'_>) -> Result<(), Error> {
     };
 
     let data = ctx.data();
-    match send_webhook(&data.http_client, &data.discord_webhook_url, &message).await {
+    match send_webhook(&data.http_client, &data.claude_status_webhook_url, &message).await {
         Ok(_) => {
             ctx.say("✅ Test resolved embed sent to the webhook channel!")
                 .await?;

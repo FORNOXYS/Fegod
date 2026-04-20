@@ -1,5 +1,5 @@
 pub struct Config {
-    pub discord_webhook_url: String,
+    pub claude_status_webhook_url: String,
     pub bot_token: String,
     pub port: u16,
     pub public_url: String,
@@ -16,7 +16,6 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Self {
-        let discord_webhook_url = require("DISCORD_WEBHOOK_URL");
         let bot_token = require("DISCORD_BOT_TOKEN");
         let port = optional("PORT")
             .and_then(|v| v.parse().ok())
@@ -26,6 +25,7 @@ impl Config {
         let command_channel_id =
             optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
         let issue_channel_id = optional("DISCORD_ISSUE_CHANNEL_ID").and_then(|v| v.parse().ok());
+        let claude_status_webhook_url = require("DISCORD_CLAUDE_STATUS_WEBHOOK_URL");
         let github_app_id = optional("GITHUB_APP_ID");
         let github_private_key = optional("GITHUB_APP_PRIVATE_KEY");
         let github_repo = optional("GITHUB_REPO");
@@ -33,7 +33,7 @@ impl Config {
         let github_webhook_secret = optional("GITHUB_WEBHOOK_SECRET");
 
         Self {
-            discord_webhook_url,
+            claude_status_webhook_url,
             bot_token,
             port,
             public_url,

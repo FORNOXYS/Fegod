@@ -4,7 +4,7 @@ use poise::serenity_prelude as serenity;
 
 pub struct Data {
     pub http_client: reqwest::Client,
-    pub discord_webhook_url: String,
+    pub claude_status_webhook_url: String,
     pub public_url: String,
     /// If set, commands are only accepted from this channel.
     pub command_channel_id: Option<serenity::ChannelId>,
@@ -72,7 +72,7 @@ pub fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFutu
 #[allow(clippy::too_many_arguments)]
 pub async fn build_framework(
     http_client: reqwest::Client,
-    discord_webhook_url: String,
+    claude_status_webhook_url: String,
     public_url: String,
     bot_token: String,
     command_channel_id: Option<serenity::ChannelId>,
@@ -93,7 +93,7 @@ pub async fn build_framework(
                 tracing::info!("Slash commands registered globally");
                 Ok(Data {
                     http_client,
-                    discord_webhook_url,
+                    claude_status_webhook_url,
                     public_url,
                     command_channel_id,
                     issue_channel_id,

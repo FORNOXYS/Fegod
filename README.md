@@ -61,7 +61,7 @@ cp .env.example .env
 Edit `.env`:
 
 ```env
-DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
+DISCORD_CLAUDE_STATUS_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
 DISCORD_BOT_TOKEN=YOUR_BOT_TOKEN
 PUBLIC_URL=https://fegod-dc-bot.fornoxys.com
 PORT=8080
@@ -102,15 +102,15 @@ Or use the `/api-docs` Discord command to get the URL.
 
 ## Environment variables
 
-| Variable                     | Required | Default                                   | Description                                       |
-| ---------------------------- | -------- | ----------------------------------------- | ------------------------------------------------- |
-| `DISCORD_WEBHOOK_URL`        | Yes      | —                                         | Discord channel webhook URL                       |
-| `DISCORD_BOT_TOKEN`          | Yes      | —                                         | Bot token from Discord Developer Portal           |
-| `PUBLIC_URL`                 | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs` command     |
-| `PORT`                       | No       | `8080`                                    | HTTP listen port                                  |
-| `DISCORD_COMMAND_CHANNEL_ID` | No       | —                                         | Restrict slash commands to one channel            |
-| `DISCORD_ISSUE_CHANNEL_ID`   | No       | —                                         | Channel to receive `/feature-request` submissions |
-| `RUST_LOG`                   | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                        |
+| Variable                            | Required | Default                                   | Description                                       |
+| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------- |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL                       |
+| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal           |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs` command     |
+| `PORT`                              | No       | `8080`                                    | HTTP listen port                                  |
+| `DISCORD_COMMAND_CHANNEL_ID`        | No       | —                                         | Restrict slash commands to one channel            |
+| `DISCORD_ISSUE_CHANNEL_ID`          | No       | —                                         | Channel to receive `/feature-request` submissions |
+| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                        |
 
 ## Supported providers
 
