@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # One-command deploy: pull → build → (install service) → restart
 # Usage:
-#   ./deploy.sh           — pull latest, build, restart service
-#   ./deploy.sh --install — also (re)install the systemd service file
+#   ./deploy.sh                  — pull latest, build, restart service
+#   ./deploy.sh --install        — also (re)install the systemd service file
+#   ./deploy.sh v1.2.0           — checkout a specific tag, build, restart
+#   ./deploy.sh v1.2.0 --install — tag + install service
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,10 +16,12 @@ step() { echo; echo "==> $*"; }
 
 # ── parse args ──────────────────────────────────────────────────────────────────
 INSTALL_SERVICE=false
+TAG=""
 for arg in "$@"; do
     case "$arg" in
         --install) INSTALL_SERVICE=true ;;
-        *) die "Unknown argument: $arg" ;;
+        --*)       die "Unknown flag: $arg" ;;
+        *)         [[ -z "$TAG" ]] && TAG="$arg" || die "Unexpected argument: $arg" ;;
     esac
 done
 
@@ -27,9 +31,16 @@ cd "$SCRIPT_DIR"
 [[ -f .env ]] || die ".env not found — copy .env.example and fill in your values."
 command -v cargo >/dev/null || die "cargo not found — install Rust first."
 
-# ── pull ────────────────────────────────────────────────────────────────────────
-step "Pulling latest code"
-git pull --ff-only
+# ── fetch & checkout ────────────────────────────────────────────────────────────
+if [[ -n "$TAG" ]]; then
+    step "Fetching tags and checking out $TAG"
+    git fetch --tags
+    git -c advice.detachedHead=false checkout "$TAG"
+    echo "    HEAD is now at tag $TAG ($(git rev-parse --short HEAD))"
+else
+    step "Pulling latest code"
+    git pull --ff-only
+fi
 
 # ── build ───────────────────────────────────────────────────────────────────────
 step "Building release binary"
