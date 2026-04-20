@@ -1,7 +1,7 @@
-use crate::bot::{check_feature_channel, Context, Error};
+use crate::bot::{check_issue_channel, Context, Error};
 
 /// Report a bug — forwarded to the configured feature-request channel and filed as a GitHub issue.
-#[poise::command(slash_command, check = "check_feature_channel")]
+#[poise::command(slash_command, check = "check_issue_channel")]
 pub async fn bug_report(
     ctx: Context<'_>,
     #[description = "Describe the bug you encountered"] description: String,

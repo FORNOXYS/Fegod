@@ -1,7 +1,7 @@
-use crate::bot::{check_feature_channel, Context, Error};
+use crate::bot::{check_issue_channel, Context, Error};
 
 /// Submit a feature request — forwarded to the feature-request channel and filed as a GitHub issue.
-#[poise::command(slash_command, check = "check_feature_channel")]
+#[poise::command(slash_command, check = "check_issue_channel")]
 pub async fn feature_request(
     ctx: Context<'_>,
     #[description = "Describe the feature you'd like"] request: String,

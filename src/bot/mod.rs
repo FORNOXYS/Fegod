@@ -20,7 +20,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
 /// Rejects the command if not in the configured command channel.
-pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
+pub(crate) async fn check_command_channel(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(allowed) = ctx.data().command_channel_id else {
         return Ok(true);
     };
@@ -40,7 +40,7 @@ pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
 }
 
 /// Rejects the command if not in the configured feature-request channel.
-pub(crate) async fn check_feature_channel(ctx: Context<'_>) -> Result<bool, Error> {
+pub(crate) async fn check_issue_channel(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(allowed) = ctx.data().feature_request_channel_id else {
         return Ok(true);
     };

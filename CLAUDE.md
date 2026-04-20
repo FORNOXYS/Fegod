@@ -43,17 +43,17 @@ To test the webhook locally, send a POST to `http://localhost:8080/webhook/claud
 
 Copy `.env.example` to `.env` before running:
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `DISCORD_WEBHOOK_URL` | Yes | — | Discord channel webhook URL |
-| `DISCORD_BOT_TOKEN` | Yes | — | Bot token from Discord Developer Portal |
-| `PUBLIC_URL` | No | `http://localhost:<PORT>` | Public base URL (used by `/api-docs` command) |
-| `PORT` | No | `8080` | HTTP listen port |
-| `DISCORD_COMMAND_CHANNEL_ID` | No | — | Restrict slash commands to one channel |
-| `DISCORD_FEATURE_REQUEST_CHANNEL_ID` | No | — | Channel for `/feature-request` and `/bug-report` |
-| `GITHUB_TOKEN` | No | — | GitHub PAT (repo issues write scope) for auto-creating issues |
-| `GITHUB_REPO` | No | — | GitHub repo in `owner/repo` format |
-| `RUST_LOG` | No | `fegod_discord_bot=info,tower_http=debug` | Log filter |
+| Variable                             | Required | Default                                   | Description                                                   |
+| ------------------------------------ | -------- | ----------------------------------------- | ------------------------------------------------------------- |
+| `DISCORD_WEBHOOK_URL`                | Yes      | —                                         | Discord channel webhook URL                                   |
+| `DISCORD_BOT_TOKEN`                  | Yes      | —                                         | Bot token from Discord Developer Portal                       |
+| `PUBLIC_URL`                         | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
+| `PORT`                               | No       | `8080`                                    | HTTP listen port                                              |
+| `DISCORD_COMMAND_CHANNEL_ID`         | No       | —                                         | Restrict slash commands to one channel                        |
+| `DISCORD_FEATURE_REQUEST_CHANNEL_ID` | No       | —                                         | Channel for `/feature-request` and `/bug-report`              |
+| `GITHUB_TOKEN`                       | No       | —                                         | GitHub PAT (repo issues write scope) for auto-creating issues |
+| `GITHUB_REPO`                        | No       | —                                         | GitHub repo in `owner/repo` format                            |
+| `RUST_LOG`                           | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture
 
@@ -85,7 +85,7 @@ src/
   main.rs                   — env, AppState, HTTP router, tokio::select!
   discord.rs                — Discord webhook API types + send_webhook
   bot/
-    mod.rs                  — Data, Error, Context, check_channel, check_feature_channel, build_framework
+    mod.rs                  — Data, Error, Context, check_command_channel, check_issue_channel, build_framework
     commands/
       mod.rs                — all() vec
       ping.rs
@@ -111,7 +111,7 @@ src/
 **Adding a new slash command** (see [CONTRIBUTE.md §New slash command](CONTRIBUTE.md#new-slash-command)):
 
 1. Create `src/bot/commands/<name>.rs` with the `#[poise::command]` function
-2. Import `use crate::bot::{check_channel, Context, Error};`
+2. Import `use crate::bot::{check_command_channel, Context, Error};`
 3. Add `mod <name>;` and `pub use <name>::<name>;` in `src/bot/commands/mod.rs`
 4. Add `<name>()` to the `vec!` in `all()`
 

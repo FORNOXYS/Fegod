@@ -1,7 +1,7 @@
-use crate::bot::{check_channel, Context, Error};
+use crate::bot::{check_command_channel, Context, Error};
 
 /// Show all available commands and how to use them.
-#[poise::command(slash_command, check = "check_channel")]
+#[poise::command(slash_command, check = "check_command_channel")]
 pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
     ctx.send(
         poise::CreateReply::default()
