@@ -101,6 +101,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(http::home::home))
+        .route("/favicon.ico", get(http::logo::favicon))
         .route("/assets/logo.png", get(http::logo::logo_hv))
         .route("/assets/logo-icon.png", get(http::logo::logo_icon))
         .merge(Redoc::with_url("/redoc", ApiDoc::openapi()))
