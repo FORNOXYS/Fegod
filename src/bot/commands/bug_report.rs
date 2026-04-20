@@ -1,31 +1,13 @@
 use crate::bot::{check_issue_channel, Context, Error};
 
-/// Report a bug — forwarded to the configured feature-request channel and filed as a GitHub issue.
+/// Report a bug — filed as a GitHub issue.
 #[poise::command(slash_command, check = "check_issue_channel")]
 pub async fn bug_report(
     ctx: Context<'_>,
     #[description = "Describe the bug you encountered"] description: String,
     #[description = "Steps to reproduce (optional)"] steps: Option<String>,
 ) -> Result<(), Error> {
-    let Some(channel_id) = ctx.data().issue_channel_id else {
-        ctx.send(
-            poise::CreateReply::default()
-                .content("❌ Bug reports are not configured on this bot.")
-                .ephemeral(true),
-        )
-        .await?;
-        return Ok(());
-    };
-
     let author = ctx.author();
-    let steps_text = steps.as_deref().unwrap_or("_Not provided_");
-
-    let discord_msg = format!(
-        "**Bug Report** from <@{}> (`{}`):\n\n**Description:**\n{}\n\n**Steps to reproduce:**\n{}",
-        author.id, author.name, description, steps_text
-    );
-
-    channel_id.say(ctx.serenity_context(), &discord_msg).await?;
 
     let github_url = open_github_issue(ctx, &description, steps.as_deref(), &author.name).await?;
 
