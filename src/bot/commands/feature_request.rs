@@ -6,7 +6,7 @@ pub async fn feature_request(
     ctx: Context<'_>,
     #[description = "Describe the feature you'd like"] request: String,
 ) -> Result<(), Error> {
-    let Some(channel_id) = ctx.data().feature_request_channel_id else {
+    let Some(channel_id) = ctx.data().issue_channel_id else {
         ctx.send(
             poise::CreateReply::default()
                 .content("❌ Feature requests are not configured on this bot.")

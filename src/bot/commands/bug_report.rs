@@ -7,7 +7,7 @@ pub async fn bug_report(
     #[description = "Describe the bug you encountered"] description: String,
     #[description = "Steps to reproduce (optional)"] steps: Option<String>,
 ) -> Result<(), Error> {
-    let Some(channel_id) = ctx.data().feature_request_channel_id else {
+    let Some(channel_id) = ctx.data().issue_channel_id else {
         ctx.send(
             poise::CreateReply::default()
                 .content("❌ Bug reports are not configured on this bot.")

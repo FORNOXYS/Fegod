@@ -55,7 +55,7 @@ async fn main() {
             cfg.public_url,
             cfg.bot_token,
             cfg.command_channel_id.map(serenity::ChannelId::new),
-            cfg.feature_request_channel_id.map(serenity::ChannelId::new),
+            cfg.issue_channel_id.map(serenity::ChannelId::new),
             cfg.github_app_id,
             cfg.github_private_key,
             cfg.github_repo,

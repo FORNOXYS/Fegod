@@ -43,17 +43,17 @@ To test the webhook locally, send a POST to `http://localhost:8080/webhook/claud
 
 Copy `.env.example` to `.env` before running:
 
-| Variable                             | Required | Default                                   | Description                                                   |
-| ------------------------------------ | -------- | ----------------------------------------- | ------------------------------------------------------------- |
-| `DISCORD_WEBHOOK_URL`                | Yes      | —                                         | Discord channel webhook URL                                   |
-| `DISCORD_BOT_TOKEN`                  | Yes      | —                                         | Bot token from Discord Developer Portal                       |
-| `PUBLIC_URL`                         | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
-| `PORT`                               | No       | `8080`                                    | HTTP listen port                                              |
-| `DISCORD_COMMAND_CHANNEL_ID`         | No       | —                                         | Restrict slash commands to one channel                        |
-| `DISCORD_FEATURE_REQUEST_CHANNEL_ID` | No       | —                                         | Channel for `/feature-request` and `/bug-report`              |
-| `GITHUB_TOKEN`                       | No       | —                                         | GitHub PAT (repo issues write scope) for auto-creating issues |
-| `GITHUB_REPO`                        | No       | —                                         | GitHub repo in `owner/repo` format                            |
-| `RUST_LOG`                           | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
+| Variable                     | Required | Default                                   | Description                                                   |
+| ---------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
+| `DISCORD_WEBHOOK_URL`        | Yes      | —                                         | Discord channel webhook URL                                   |
+| `DISCORD_BOT_TOKEN`          | Yes      | —                                         | Bot token from Discord Developer Portal                       |
+| `PUBLIC_URL`                 | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
+| `PORT`                       | No       | `8080`                                    | HTTP listen port                                              |
+| `DISCORD_COMMAND_CHANNEL_ID` | No       | —                                         | Restrict slash commands to one channel                        |
+| `DISCORD_ISSUE_CHANNEL_ID`   | No       | —                                         | Channel for `/feature-request` and `/bug-report`              |
+| `GITHUB_TOKEN`               | No       | —                                         | GitHub PAT (repo issues write scope) for auto-creating issues |
+| `GITHUB_REPO`                | No       | —                                         | GitHub repo in `owner/repo` format                            |
+| `RUST_LOG`                   | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture
 

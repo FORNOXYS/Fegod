@@ -4,7 +4,7 @@ pub struct Config {
     pub port: u16,
     pub public_url: String,
     pub command_channel_id: Option<u64>,
-    pub feature_request_channel_id: Option<u64>,
+    pub issue_channel_id: Option<u64>,
     pub github_app_id: Option<String>,
     pub github_private_key: Option<String>,
     pub github_repo: Option<String>,
@@ -25,8 +25,7 @@ impl Config {
             optional("PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}"));
         let command_channel_id =
             optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
-        let feature_request_channel_id =
-            optional("DISCORD_FEATURE_REQUEST_CHANNEL_ID").and_then(|v| v.parse().ok());
+        let issue_channel_id = optional("DISCORD_ISSUE_CHANNEL_ID").and_then(|v| v.parse().ok());
         let github_app_id = optional("GITHUB_APP_ID");
         let github_private_key = optional("GITHUB_APP_PRIVATE_KEY");
         let github_repo = optional("GITHUB_REPO");
@@ -39,7 +38,7 @@ impl Config {
             port,
             public_url,
             command_channel_id,
-            feature_request_channel_id,
+            issue_channel_id,
             github_app_id,
             github_private_key,
             github_repo,
@@ -57,7 +56,7 @@ impl Config {
             None => tracing::info!("Command channel      : unrestricted"),
         }
 
-        match self.feature_request_channel_id {
+        match self.issue_channel_id {
             Some(id) => tracing::info!("Feature request channel: {}", id),
             None => tracing::info!("Feature request channel: not configured"),
         }
