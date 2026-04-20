@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Privacy Policy — Fegod Discord Bot</title>
-    <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
-    <style>
+   <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>Privacy Policy — Fegod Discord Bot</title>
+      <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
+      <style>
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
       body {
@@ -86,62 +86,92 @@
       footer a { color: #58a6ff; text-decoration: none; }
       footer a:hover { text-decoration: underline; }
     </style>
-  </head>
-  <body>
-    <div class="container">
-      <header>
-        <a href="/"><img src="/assets/logo.png" alt="FORNOXYS" /></a>
-        <a href="/">← Back to Home</a>
-      </header>
+   </head>
+   <body>
+      <div class="container">
+         <header>
+            <a href="/"><img src="/assets/logo.png" alt="FORNOXYS" /></a>
+            <a href="/">← Back to Home</a>
+         </header>
 
-      <h1>Privacy Policy</h1>
-      <p class="meta">Last updated: 2026-04-20</p>
+         <h1>Privacy Policy</h1>
+         <p class="meta">Last updated: 2026-04-20</p>
 
-      <h2>1. Overview</h2>
-      <p>FORNOXYS operates Fegod Discord Bot. This policy explains what data we collect, how it is used, and your rights regarding that data.</p>
+         <h2>1. Overview</h2>
+         <p>FORNOXYS operates Fegod Discord Bot. This policy explains what data
+            we collect, how it is used, and your rights regarding that data.</p>
 
-      <h2>2. Data We Collect</h2>
-      <p>The bot collects and processes only the minimum data required to function:</p>
-      <ul>
-        <li><strong>Discord user ID and username</strong> — recorded when a slash command is used, solely to include attribution in forwarded messages (e.g. feature requests).</li>
-        <li><strong>Command input text</strong> — the content of <code style="color:#e6edf3;background:#21262d;padding:0.1em 0.4em;border-radius:4px">/feature-request</code> submissions, forwarded to the configured channel.</li>
-        <li><strong>Webhook payloads</strong> — JSON bodies sent to <code style="color:#e6edf3;background:#21262d;padding:0.1em 0.4em;border-radius:4px">POST /webhook/*</code> endpoints from external status providers. These are processed in memory and not stored.</li>
-        <li><strong>HTTP access logs</strong> — standard request logs (method, path, status code) written to the system journal for debugging. No personal data beyond IP addresses is retained in logs.</li>
-      </ul>
+         <h2>2. Data We Collect</h2>
+         <p>The bot collects and processes only the minimum data required to
+            function:</p>
+         <ul>
+            <li><strong>Discord user ID and username</strong> — recorded when a
+               slash command is used, solely to include attribution in forwarded
+               messages (e.g. feature requests).</li>
+            <li><strong>Command input text</strong> — the content of <code
+                  style="color:#e6edf3;background:#21262d;padding:0.1em 0.4em;border-radius:4px">/feature-request</code>
+               submissions, forwarded to the configured channel.</li>
+            <li><strong>Webhook payloads</strong> — JSON bodies sent to <code
+                  style="color:#e6edf3;background:#21262d;padding:0.1em 0.4em;border-radius:4px">POST
+                  /webhook/*</code> endpoints from external status providers.
+               These are processed in memory and not stored.</li>
+            <li><strong>HTTP access logs</strong> — standard request logs
+               (method, path, status code) written to the system journal for
+               debugging. No personal data beyond IP addresses is retained in
+               logs.</li>
+         </ul>
 
-      <h2>3. Data We Do Not Collect</h2>
-      <ul>
-        <li>Message content from Discord channels (the bot does not read messages).</li>
-        <li>Any data beyond what is listed above.</li>
-      </ul>
+         <h2>3. Data We Do Not Collect</h2>
+         <ul>
+            <li>Message content from Discord channels (the bot does not read
+               messages).</li>
+            <li>Any data beyond what is listed above.</li>
+         </ul>
 
-      <h2>4. How Data Is Used</h2>
-      <p>Data is used exclusively to operate the service — forwarding status alerts and feature requests to the configured Discord channels. We do not sell, share, or use data for advertising or analytics.</p>
+         <h2>4. How Data Is Used</h2>
+         <p>Data is used exclusively to operate the service — forwarding status
+            alerts and feature requests to the configured Discord channels. We
+            do not sell, share, or use data for advertising or analytics.</p>
 
-      <h2>5. Data Retention</h2>
-      <p>No user data is stored in a database. Command inputs are forwarded to Discord and not retained by the bot. System logs are subject to the host's standard log rotation policy.</p>
+         <h2>5. Data Retention</h2>
+         <p>No user data is stored in a database. Command inputs are forwarded
+            to Discord and not retained by the bot. System logs are subject to
+            the host's standard log rotation policy.</p>
 
-      <h2>6. Third-Party Services</h2>
-      <p>The bot interacts with:</p>
-      <ul>
-        <li><strong>Discord</strong> — messages and commands are subject to <a href="https://discord.com/privacy" target="_blank" rel="noopener" style="color:#58a6ff">Discord's Privacy Policy</a>.</li>
-        <li><strong>Atlassian Statuspage</strong> — webhook payloads originate from status providers you configure.</li>
-      </ul>
+         <h2>6. Third-Party Services</h2>
+         <p>The bot interacts with:</p>
+         <ul>
+            <li><strong>Discord</strong> — messages and commands are subject to
+               <a href="https://discord.com/privacy" target="_blank"
+                  rel="noopener" style="color:#58a6ff">Discord's Privacy
+                  Policy</a>.</li>
+            <li><strong>Atlassian Statuspage</strong> — webhook payloads
+               originate from status providers you configure.</li>
+         </ul>
 
-      <h2>7. Your Rights</h2>
-      <p>You may request deletion of any data associated with your Discord user ID by opening an issue on <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener" style="color:#58a6ff">GitHub</a> or contacting us directly.</p>
+         <h2>7. Your Rights</h2>
+         <p>You may request deletion of any data associated with your Discord
+            user ID by opening an issue on <a
+               href="https://github.com/FORNOXYS/Fegod-Discord-bot"
+               target="_blank" rel="noopener" style="color:#58a6ff">GitHub</a>
+            or contacting us directly.</p>
 
-      <h2>8. Changes</h2>
-      <p>We may update this policy periodically. Continued use of the bot after changes constitutes acceptance of the updated policy.</p>
+         <h2>8. Changes</h2>
+         <p>We may update this policy periodically. Continued use of the bot
+            after changes constitutes acceptance of the updated policy.</p>
 
-      <h2>9. Contact</h2>
-      <p>Questions? Open an issue on <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener" style="color:#58a6ff">GitHub</a>.</p>
+         <h2>9. Contact</h2>
+         <p>Questions? Open an issue on <a
+               href="https://github.com/FORNOXYS/Fegod-Discord-bot"
+               target="_blank" rel="noopener"
+               style="color:#58a6ff">GitHub</a>.</p>
 
-      <footer>
-        <a href="/">Home</a> &nbsp;·&nbsp;
-        <a href="/tos">Terms of Service</a> &nbsp;·&nbsp;
-        <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener">GitHub</a>
-      </footer>
-    </div>
-  </body>
+         <footer>
+            <a href="/">Home</a> &nbsp;·&nbsp;
+            <a href="/tos">Terms of Service</a> &nbsp;·&nbsp;
+            <a href="https://github.com/FORNOXYS/Fegod-Discord-bot"
+               target="_blank" rel="noopener">GitHub</a>
+         </footer>
+      </div>
+   </body>
 </html>

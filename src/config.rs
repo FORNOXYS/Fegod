@@ -11,13 +11,15 @@ impl Config {
     pub fn from_env() -> Self {
         let discord_webhook_url = require("DISCORD_WEBHOOK_URL");
         let bot_token = require("DISCORD_BOT_TOKEN");
-        let port = optional("PORT").and_then(|v| v.parse().ok()).unwrap_or(8080);
+        let port = optional("PORT")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(8080);
         let public_url =
             optional("PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}"));
-        let command_channel_id = optional("DISCORD_COMMAND_CHANNEL_ID")
-            .and_then(|v| v.parse().ok());
-        let feature_request_channel_id = optional("DISCORD_FEATURE_REQUEST_CHANNEL_ID")
-            .and_then(|v| v.parse().ok());
+        let command_channel_id =
+            optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
+        let feature_request_channel_id =
+            optional("DISCORD_FEATURE_REQUEST_CHANNEL_ID").and_then(|v| v.parse().ok());
 
         Self {
             discord_webhook_url,
