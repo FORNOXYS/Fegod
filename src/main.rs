@@ -77,7 +77,7 @@ async fn main() {
     let public_url =
         std::env::var("PUBLIC_URL").unwrap_or_else(|_| format!("http://localhost:{port}"));
 
-    let allowed_channel_raw: Option<u64> = std::env::var("DISCORD_ALLOWED_CHANNEL_ID")
+    let allowed_channel_raw: Option<u64> = std::env::var("DISCORD_COMMAND_CHANNEL_ID")
         .ok()
         .and_then(|s| s.parse().ok());
 
