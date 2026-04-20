@@ -1,5 +1,13 @@
 use axum::http::{header, StatusCode};
 use axum::response::Response;
+use axum::{routing::get, Router};
+
+pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+    Router::new()
+        .route("/favicon.ico", get(favicon))
+        .route("/assets/logo.png", get(logo_hv))
+        .route("/assets/logo-icon.png", get(logo_icon))
+}
 
 const LOGO_HV: &[u8] = include_bytes!("../assets/logos/FORNOXYS_logo_RB_HV_white.png");
 
@@ -10,6 +18,10 @@ pub async fn logo_hv() -> Response<axum::body::Body> {
 }
 
 pub async fn logo_icon() -> Response<axum::body::Body> {
+    png_response(LOGO_ICON)
+}
+
+pub async fn favicon() -> Response<axum::body::Body> {
     png_response(LOGO_ICON)
 }
 
