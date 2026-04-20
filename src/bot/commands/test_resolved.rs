@@ -1,7 +1,9 @@
 use chrono::Utc;
 
 use crate::bot::{check_channel, Context, Error};
-use crate::discord::{send_webhook, Embed, EmbedField, EmbedFooter, WebhookMessage, COLOR_RESOLVED};
+use crate::discord::{
+    send_webhook, Embed, EmbedField, EmbedFooter, WebhookMessage, COLOR_RESOLVED,
+};
 
 /// Send a test Claude resolved incident embed to the configured webhook channel.
 #[poise::command(slash_command, check = "check_channel")]
