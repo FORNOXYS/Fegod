@@ -1,14 +1,33 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
 use chrono::Utc;
 use tracing::{error, info};
+use utoipa::OpenApi;
 
-use crate::{
-    discord::{
-        self, component_status_color, format_status, impact_color, status_emoji, Embed, EmbedField,
-        EmbedFooter, WebhookMessage,
-    },
-    providers::claude::{Component, ComponentUpdate, Incident, WebhookPayload},
-    AppState,
+use crate::providers::claude::{
+    Component, ComponentUpdate, Incident, IncidentUpdate, Meta, Page, WebhookPayload,
+};
+use crate::AppState;
+
+pub fn routes() -> Router<AppState> {
+    Router::new().route("/webhook/claude", post(claude_status_webhook))
+    // Add new Claude routes here if needed
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(claude_status_webhook),
+    components(schemas(
+        WebhookPayload, Meta, Page,
+        Incident, IncidentUpdate,
+        Component, ComponentUpdate,
+    )),
+    tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
+)]
+pub struct ApiDoc;
+
+use crate::discord::{
+    self, component_status_color, format_status, impact_color, status_emoji, Embed, EmbedField,
+    EmbedFooter, WebhookMessage,
 };
 
 #[utoipa::path(
