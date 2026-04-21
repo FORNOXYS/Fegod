@@ -6,33 +6,33 @@ use poise::serenity_prelude as serenity;
 use songbird::SerenityInit;
 use std::sync::{Arc, OnceLock};
 
-pub struct GithubConfig {
-    pub app_id: Option<String>,
-    pub private_key: Option<String>,
-    pub repo: Option<String>,
+pub(crate) struct GithubConfig {
+    pub(crate) app_id: Option<String>,
+    pub(crate) private_key: Option<String>,
+    pub(crate) repo: Option<String>,
 }
 
-pub struct LavalinkConfig {
-    pub host: Option<String>,
-    pub password: Option<String>,
+pub(crate) struct LavalinkConfig {
+    pub(crate) host: Option<String>,
+    pub(crate) password: Option<String>,
     /// Shared handle populated once the client connects, used by the HTTP layer.
-    pub handle: Arc<OnceLock<LavalinkClient>>,
+    pub(crate) handle: Arc<OnceLock<LavalinkClient>>,
 }
 
 pub struct Data {
-    pub http_client: reqwest::Client,
-    pub claude_status_webhook_url: String,
-    pub public_url: String,
+    pub(crate) http_client: reqwest::Client,
+    pub(crate) claude_status_webhook_url: String,
+    pub(crate) public_url: String,
     /// If set, all commands are restricted to this channel.
-    pub channel_id: Option<serenity::ChannelId>,
+    pub(crate) channel_id: Option<serenity::ChannelId>,
     /// GitHub App ID (numeric ID or client ID string like Iv1.xxx).
-    pub github_app_id: Option<String>,
+    pub(crate) github_app_id: Option<String>,
     /// GitHub App private key PEM content.
-    pub github_private_key: Option<String>,
+    pub(crate) github_private_key: Option<String>,
     /// GitHub repo in "owner/repo" format.
-    pub github_repo: Option<String>,
+    pub(crate) github_repo: Option<String>,
     /// Lavalink client, present when LAVALINK_HOST and LAVALINK_PASSWORD are set.
-    pub lavalink: Option<LavalinkClient>,
+    pub(crate) lavalink: Option<LavalinkClient>,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -58,7 +58,7 @@ pub(crate) async fn check_channel(ctx: Context<'_>) -> Result<bool, Error> {
     Ok(false)
 }
 
-pub fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFuture<'_, ()> {
+fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFuture<'_, ()> {
     Box::pin(async move {
         if let Err(e) = poise::builtins::on_error(error).await {
             tracing::error!("Error handler failed: {}", e);

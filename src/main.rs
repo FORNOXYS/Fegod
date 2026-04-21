@@ -3,8 +3,8 @@ mod config;
 mod http;
 mod util;
 
-pub use util::discord;
-pub use util::github;
+pub(crate) use util::discord;
+pub(crate) use util::github;
 
 use lavalink_rs::prelude::LavalinkClient;
 use poise::serenity_prelude as serenity;
@@ -17,17 +17,17 @@ use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Clone)]
-pub struct AppState {
-    pub client: Client,
-    pub claude_status_webhook_url: String,
+pub(crate) struct AppState {
+    pub(crate) client: Client,
+    pub(crate) claude_status_webhook_url: String,
     /// Discord webhook URL for the GitHub status channel.
-    pub github_webhook_url: Option<String>,
+    pub(crate) github_webhook_url: Option<String>,
     /// Secret for verifying X-Hub-Signature-256 from GitHub.
-    pub github_webhook_secret: Option<String>,
+    pub(crate) github_webhook_secret: Option<String>,
     /// Tracks recently-seen X-GitHub-Delivery IDs to drop duplicate deliveries.
-    pub seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
+    pub(crate) seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
     /// Lavalink client — set once after the bot connects; None until then.
-    pub lavalink: Arc<OnceLock<LavalinkClient>>,
+    pub(crate) lavalink: Arc<OnceLock<LavalinkClient>>,
 }
 
 #[tokio::main]
