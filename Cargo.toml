@@ -12,9 +12,11 @@ hmac = "0.12"
 jsonwebtoken = "9"
 poise = "0.6"
 reqwest = {version = "0.12", features = ["json", "native-tls"]}
+reqwest-v11 = {package = "reqwest", version = "0.11"}
+songbird = {version = "0.4", features = ["serenity"]}
 serde = {version = "1", features = ["derive"]}
 serde_json = "1"
-serenity = {version = "0.12", default-features = false, features = ["client", "gateway", "rustls_backend", "model"]}
+serenity = {version = "0.12", default-features = false, features = ["client", "gateway", "rustls_backend", "model", "cache"]}
 sha2 = "0.10"
 tokio = {version = "1", features = ["full"]}
 tower-http = {version = "0.5", features = ["trace"]}
@@ -22,6 +24,9 @@ tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
 utoipa = {version = "4", features = ["axum_extras", "chrono"]}
 utoipa-redoc = {version = "4", features = ["axum"]}
+
+[patch.crates-io]
+audiopus_sys = { path = "vendor/audiopus_sys" }
 
 [profile.release]
 codegen-units = 4

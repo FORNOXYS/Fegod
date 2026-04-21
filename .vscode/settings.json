@@ -4,12 +4,15 @@
       "codegen",
       "dotenvy",
       "fegod",
+      "hmac",
+      "jsonwebtoken",
       "MSVC",
       "redoc",
       "reqwest",
       "rustls",
       "serde",
       "shortlink",
-      "utoipa"
+      "utoipa",
+      "ytsearch"
    ]
 }
