@@ -2,11 +2,14 @@ use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode, routi
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use std::time::{Duration, Instant};
 use utoipa::OpenApi;
 
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use crate::types::github::{IssuePayload, PrPayload};
 use crate::AppState;
+
+const DELIVERY_TTL: Duration = Duration::from_secs(60);
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/webhook/github", post(handle_github_webhook))
@@ -39,6 +42,22 @@ pub async fn handle_github_webhook(
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
+    // Deduplicate by X-GitHub-Delivery ID (guards against double-registered webhooks).
+    if let Some(delivery_id) = headers
+        .get("x-github-delivery")
+        .and_then(|v| v.to_str().ok())
+    {
+        let mut seen = state.seen_deliveries.lock().unwrap();
+        let now = Instant::now();
+        // Evict expired entries lazily.
+        seen.retain(|_, ts| now.duration_since(*ts) < DELIVERY_TTL);
+        if seen.contains_key(delivery_id) {
+            tracing::warn!("Duplicate GitHub delivery {} — dropping", delivery_id);
+            return StatusCode::OK;
+        }
+        seen.insert(delivery_id.to_string(), now);
+    }
+
     if let Some(secret) = &state.github_webhook_secret {
         let sig = headers
             .get("x-hub-signature-256")
@@ -90,8 +109,8 @@ pub async fn handle_github_webhook(
     };
 
     tracing::info!("Received GitHub {} event", event_type);
-    tracing::debug!("Len of Embed Messages: {}", message.embeds.len());
-    tracing::debug!("Forwarding GitHub {} event to Discord webhook", event_type);
+    tracing::info!("Len of Embed Messages: {}", message.embeds.len());
+    tracing::info!("Forwarding GitHub {} event to Discord webhook", event_type);
 
     if let Err(e) = crate::discord::send_webhook(&state.client, webhook_url, &message).await {
         tracing::error!("Failed to send GitHub status Discord notification: {}", e);

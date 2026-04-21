@@ -36,13 +36,21 @@ pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
                         false,
                     )
                     .field(
-                        "/play `<query>`",
-                        "Play a song in your voice channel (song name or YouTube URL).",
-                        false,
-                    )
-                    .field(
-                        "/stop",
-                        "Stop playback and disconnect the bot from the voice channel.",
+                        "🎵 **Music** — `/music <subcommand>`",
+                        "\
+`play <query>` · Play a song (name or YouTube URL)\n\
+`stop` · Stop playback and disconnect\n\
+`pause` / `resume` · Pause or resume the current track\n\
+`skip [n]` · Skip 1 or *n* tracks\n\
+`loop` · Cycle loop mode: Off → Track → Queue → Off\n\
+`shuffle` · Shuffle the queue\n\
+`now` · Interactive now-playing panel with controls *(3 min)*\n\
+`volume <0-100>` · Set playback volume\n\
+`seek <seconds>` · Seek to a position in the current track\n\
+`queue` · Paginated queue viewer with ◀ ▶ navigation\n\
+`queue-remove <pos>` · Remove a track by position (1-based)\n\
+`queue-clear` · Clear the entire queue\n\
+`queue-move <from> <to>` · Move a track to a different position",
                         false,
                     )
                     .field("/help", "Show this command reference.", false),
