@@ -1,12 +1,19 @@
 use axum::Router;
 use utoipa::OpenApi;
 
-use crate::http::api::health;
+use crate::http::api::{health, music};
+use crate::AppState;
 
-pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    Router::new().merge(health::routes())
+pub fn routes() -> Router<AppState> {
+    let handlers = Router::new()
+        .nest("/health", health::routes())
+        .nest("/music", music::routes());
+
+    Router::new().nest("/api", handlers)
 }
 
 pub fn api_doc() -> utoipa::openapi::OpenApi {
-    health::ApiDoc::openapi()
+    let mut doc = health::ApiDoc::openapi();
+    doc.merge(music::ApiDoc::openapi());
+    doc
 }

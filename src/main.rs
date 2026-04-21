@@ -1,31 +1,33 @@
 mod bot;
 mod config;
 mod http;
-mod types;
 mod util;
 
-pub use util::discord;
-pub use util::github;
+pub(crate) use util::discord;
+pub(crate) use util::github;
 
+use lavalink_rs::prelude::LavalinkClient;
 use poise::serenity_prelude as serenity;
 use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Clone)]
-pub struct AppState {
-    pub client: Client,
-    pub claude_status_webhook_url: String,
+pub(crate) struct AppState {
+    pub(crate) client: Client,
+    pub(crate) claude_status_webhook_url: String,
     /// Discord webhook URL for the GitHub status channel.
-    pub github_webhook_url: Option<String>,
+    pub(crate) github_webhook_url: Option<String>,
     /// Secret for verifying X-Hub-Signature-256 from GitHub.
-    pub github_webhook_secret: Option<String>,
+    pub(crate) github_webhook_secret: Option<String>,
     /// Tracks recently-seen X-GitHub-Delivery IDs to drop duplicate deliveries.
-    pub seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
+    pub(crate) seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
+    /// Lavalink client — set once after the bot connects; None until then.
+    pub(crate) lavalink: Arc<OnceLock<LavalinkClient>>,
 }
 
 #[tokio::main]
@@ -37,12 +39,14 @@ async fn main() {
     cfg.log_startup();
 
     let http_client = Client::new();
+    let lavalink_handle: Arc<OnceLock<LavalinkClient>> = Arc::new(OnceLock::new());
     let state = AppState {
         client: http_client.clone(),
         claude_status_webhook_url: cfg.claude_status_webhook_url.clone(),
         github_webhook_url: cfg.github_webhook_url,
         github_webhook_secret: cfg.github_webhook_secret,
         seen_deliveries: Arc::new(Mutex::new(HashMap::new())),
+        lavalink: Arc::clone(&lavalink_handle),
     };
 
     let app = http::router::build(state).layer(TraceLayer::new_for_http());
@@ -71,6 +75,7 @@ async fn main() {
             bot::LavalinkConfig {
                 host: cfg.lavalink_host,
                 password: cfg.lavalink_password,
+                handle: lavalink_handle,
             },
         )
         .await
