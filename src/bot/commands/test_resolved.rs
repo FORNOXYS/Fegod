@@ -8,6 +8,10 @@ use crate::discord::{
 /// Send a test Claude resolved incident embed to the configured webhook channel.
 #[poise::command(slash_command, check = "check_channel")]
 pub async fn test_resolved(ctx: Context<'_>) -> Result<(), Error> {
+    tracing::debug!(
+        "Received /test-resolved command from user {}",
+        ctx.author().name
+    );
     let now = Utc::now().to_rfc3339();
 
     let message = WebhookMessage {

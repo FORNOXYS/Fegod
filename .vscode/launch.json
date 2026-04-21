@@ -1,0 +1,25 @@
+{
+   "version": "0.2.0",
+   "configurations": [
+      {
+         "type": "lldb",
+         "request": "launch",
+         "name": "Debug fegod-discord-bot (CodeLLDB)",
+         "cargo": {
+            "args": [
+               "run",
+               "--bin=fegod-discord-bot",
+               "--package=fegod-discord-bot"
+            ],
+            "filter": {
+               "name": "fegod-discord-bot",
+               "kind": "bin"
+            }
+         },
+         "args": [],
+         "cwd": "${workspaceFolder}",
+         "envFile": "${workspaceFolder}/.env",
+         "terminal": "integrated"
+      }
+   ]
+}

@@ -32,6 +32,7 @@ pub(super) async fn handle_github_webhook(
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
+    tracing::debug!("POST /webhook/github ({} bytes)", body.len());
     // Deduplicate by X-GitHub-Delivery ID (guards against double-registered webhooks).
     if let Some(delivery_id) = headers
         .get("x-github-delivery")

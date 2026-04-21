@@ -10,6 +10,12 @@ pub async fn play(
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let guild_id = ctx.guild_id().unwrap();
+    tracing::debug!(
+        "Received /music play command from user {} in guild {:?} with query {:?}",
+        ctx.author().name,
+        guild_id,
+        query
+    );
 
     let in_channel = {
         use std::ops::Deref;

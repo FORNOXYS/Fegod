@@ -39,6 +39,7 @@ pub(super) async fn now_playing(
     State(state): State<AppState>,
     Path(guild_id): Path<u64>,
 ) -> ApiResult<NowPlayingResponse> {
+    tracing::debug!("GET /api/music/{}/now-playing", guild_id);
     let lava = state
         .lavalink
         .get()
@@ -96,6 +97,7 @@ pub(super) async fn toggle_pause(
     State(state): State<AppState>,
     Path(guild_id): Path<u64>,
 ) -> ApiResult<ActionResponse> {
+    tracing::debug!("POST /api/music/{}/pause", guild_id);
     let lava = state
         .lavalink
         .get()
@@ -135,6 +137,7 @@ pub(super) async fn skip(
     State(state): State<AppState>,
     Path(guild_id): Path<u64>,
 ) -> ApiResult<ActionResponse> {
+    tracing::debug!("POST /api/music/{}/skip", guild_id);
     let lava = state
         .lavalink
         .get()
@@ -168,6 +171,7 @@ pub(super) async fn stop(
     State(state): State<AppState>,
     Path(guild_id): Path<u64>,
 ) -> ApiResult<ActionResponse> {
+    tracing::debug!("POST /api/music/{}/stop", guild_id);
     let lava = state
         .lavalink
         .get()
@@ -200,6 +204,7 @@ pub(super) async fn cycle_loop(
     State(state): State<AppState>,
     Path(guild_id): Path<u64>,
 ) -> ApiResult<ActionResponse> {
+    tracing::debug!("POST /api/music/{}/loop", guild_id);
     let lava = state
         .lavalink
         .get()

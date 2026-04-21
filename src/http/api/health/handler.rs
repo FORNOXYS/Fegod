@@ -12,6 +12,7 @@ use super::dto::HealthResponse;
     tag = "System"
 )]
 pub(super) async fn health() -> Json<HealthResponse> {
+    tracing::debug!("GET /api/health");
     Json(HealthResponse {
         status: "ok",
         version: env!("CARGO_PKG_VERSION"),

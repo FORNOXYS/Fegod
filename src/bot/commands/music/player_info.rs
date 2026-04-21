@@ -121,6 +121,11 @@ fn build_disabled_controls() -> serenity::CreateActionRow {
 pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music now command from user {} in guild {:?}",
+        ctx.author().name,
+        guild_id
+    );
 
     let pd = player.get_player().await?;
     let Some(ref track) = pd.track else {
@@ -181,6 +186,7 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
         };
 
         let custom_id = interaction.data.custom_id.clone();
+        tracing::debug!("now-playing panel button pressed: {:?}", custom_id);
 
         let current_pd = match player.get_player().await {
             Ok(p) => p,
@@ -329,6 +335,11 @@ pub async fn volume(
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music volume command from user {} (level={})",
+        ctx.author().name,
+        level
+    );
 
     // Lavalink accepts 0–1000 internally; we expose 0–100 and multiply.
     player.set_volume(u16::from(level) * 10).await?;
@@ -354,6 +365,12 @@ pub async fn seek(
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music seek command from user {} in guild {:?} (seconds={})",
+        ctx.author().name,
+        guild_id,
+        seconds
+    );
 
     let pd = player.get_player().await?;
     let Some(ref track) = pd.track else {

@@ -37,6 +37,10 @@ pub async fn report(_ctx: ApplicationContext<'_>) -> Result<(), Error> {
 /// Report a bug.
 #[poise::command(slash_command, check = "check_channel")]
 async fn bug(ctx: ApplicationContext<'_>) -> Result<(), Error> {
+    tracing::debug!(
+        "Received /report bug command from user {}",
+        ctx.author().name
+    );
     let Some(modal_data) = poise::execute_modal(ctx, None::<BugModal>, None).await? else {
         return Ok(());
     };
@@ -80,6 +84,10 @@ async fn bug(ctx: ApplicationContext<'_>) -> Result<(), Error> {
 /// Submit a feature request.
 #[poise::command(slash_command, check = "check_channel")]
 async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
+    tracing::debug!(
+        "Received /report feature command from user {}",
+        ctx.author().name
+    );
     let Some(modal_data) = poise::execute_modal(ctx, None::<FeatureModal>, None).await? else {
         return Ok(());
     };

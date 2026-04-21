@@ -26,7 +26,8 @@ target
 /target
 
 # Environment secrets
-.env
+.env*
+!.env.example
 
 # Runtime artifacts
 server.pid

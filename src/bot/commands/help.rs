@@ -3,6 +3,7 @@ use crate::bot::{Context, Error};
 /// Show all available commands and how to use them.
 #[poise::command(slash_command)]
 pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
+    tracing::debug!("Received /help command from user {}", ctx.author().name);
     ctx.send(
         poise::CreateReply::default()
             .embed(

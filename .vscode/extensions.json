@@ -3,6 +3,7 @@
       "Gruntfuggly.todo-tree",
       "aaron-bond.better-comments",
       "EditorConfig.EditorConfig",
-      "streetsidesoftware.code-spell-checker"
+      "streetsidesoftware.code-spell-checker",
+      "vadimcn.vscode-lldb"
    ]
 }
