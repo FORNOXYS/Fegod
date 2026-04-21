@@ -2,11 +2,11 @@ use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
 use tracing::{error, info};
 
+use super::dto::{Component, ComponentUpdate, Incident, WebhookPayload};
 use crate::discord::{
     self, component_status_color, format_status, impact_color, status_emoji, Embed, EmbedField,
     EmbedFooter, WebhookMessage,
 };
-use super::dto::{Component, ComponentUpdate, Incident, WebhookPayload};
 use crate::AppState;
 
 const CLAUDE_AVATAR_URL: &str = "https://cdn.brandfetch.io/idmJWF3N6i/theme/dark/symbol.png";

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Music Control · Fegod</title>
-  <style>
+   <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>Music Control · Fegod</title>
+      <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
@@ -232,64 +232,73 @@
       margin-top: 8px;
     }
   </style>
-</head>
-<body>
+   </head>
+   <body>
 
-  <div class="guild-bar">
-    <input id="guildInput" type="text" placeholder="Guild ID (server snowflake)" inputmode="numeric" />
-    <button class="btn-connect" id="connectBtn" onclick="connect()">Connect</button>
-  </div>
-
-  <div class="error-bar" id="errorBar"></div>
-
-  <div class="card" id="playerCard">
-    <!-- status row -->
-    <div class="status-row">
-      <span class="badge badge-idle" id="statusBadge">
-        <span class="dot"></span>
-        <span id="statusText">Idle</span>
-      </span>
-      <span class="loop-badge" id="loopBadge">Loop: Off</span>
-    </div>
-
-    <!-- track info -->
-    <div class="track-info" id="trackInfo">
-      <div class="idle-msg" id="idleMsg">Nothing is playing right now.</div>
-      <div class="track-title" id="trackTitle" style="display:none"></div>
-      <div class="track-author" id="trackAuthor" style="display:none"></div>
-    </div>
-
-    <!-- progress -->
-    <div class="progress-wrap" id="progressWrap" style="display:none">
-      <div class="progress-bar-bg">
-        <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+      <div class="guild-bar">
+         <input id="guildInput" type="text"
+            placeholder="Guild ID (server snowflake)" inputmode="numeric" />
+         <button class="btn-connect" id="connectBtn"
+            onclick="connect()">Connect</button>
       </div>
-      <div class="progress-times">
-        <span id="posTime">0:00</span>
-        <span id="lenTime">0:00</span>
+
+      <div class="error-bar" id="errorBar"></div>
+
+      <div class="card" id="playerCard">
+         <!-- status row -->
+         <div class="status-row">
+            <span class="badge badge-idle" id="statusBadge">
+               <span class="dot"></span>
+               <span id="statusText">Idle</span>
+            </span>
+            <span class="loop-badge" id="loopBadge">Loop: Off</span>
+         </div>
+
+         <!-- track info -->
+         <div class="track-info" id="trackInfo">
+            <div class="idle-msg" id="idleMsg">Nothing is playing right
+               now.</div>
+            <div class="track-title" id="trackTitle" style="display:none"></div>
+            <div class="track-author" id="trackAuthor"
+               style="display:none"></div>
+         </div>
+
+         <!-- progress -->
+         <div class="progress-wrap" id="progressWrap" style="display:none">
+            <div class="progress-bar-bg">
+               <div class="progress-bar-fill" id="progressFill"
+                  style="width:0%"></div>
+            </div>
+            <div class="progress-times">
+               <span id="posTime">0:00</span>
+               <span id="lenTime">0:00</span>
+            </div>
+         </div>
+
+         <!-- controls -->
+         <div class="controls">
+            <button class="ctrl-btn pause-btn" id="pauseBtn" disabled
+               onclick="action('pause')">
+               ⏸ Pause
+            </button>
+            <button class="ctrl-btn" id="skipBtn" disabled
+               onclick="action('skip')">
+               ⏭ Skip
+            </button>
+            <button class="ctrl-btn stop-btn" id="stopBtn" disabled
+               onclick="action('stop')">
+               ⏹ Stop
+            </button>
+            <button class="ctrl-btn loop-btn" id="loopBtn" disabled
+               onclick="action('loop')">
+               🔁 Loop
+            </button>
+         </div>
       </div>
-    </div>
 
-    <!-- controls -->
-    <div class="controls">
-      <button class="ctrl-btn pause-btn" id="pauseBtn" disabled onclick="action('pause')">
-        ⏸ Pause
-      </button>
-      <button class="ctrl-btn" id="skipBtn" disabled onclick="action('skip')">
-        ⏭ Skip
-      </button>
-      <button class="ctrl-btn stop-btn" id="stopBtn" disabled onclick="action('stop')">
-        ⏹ Stop
-      </button>
-      <button class="ctrl-btn loop-btn" id="loopBtn" disabled onclick="action('loop')">
-        🔁 Loop
-      </button>
-    </div>
-  </div>
+      <footer>Fegod Music Control</footer>
 
-  <footer>Fegod Music Control</footer>
-
-<script>
+      <script>
   let guildId = null;
   let pollTimer = null;
   let lastLoopMode = 'off';
@@ -443,5 +452,5 @@
     return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 </script>
-</body>
+   </body>
 </html>

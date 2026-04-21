@@ -1,8 +1,8 @@
 use axum::{routing::post, Router};
 use utoipa::OpenApi;
 
-use crate::AppState;
 use super::handler;
+use crate::AppState;
 
 #[derive(OpenApi)]
 #[openapi(

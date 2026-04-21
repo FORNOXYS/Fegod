@@ -4,8 +4,8 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::time::{Duration, Instant};
 
-use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use super::dto::{IssuePayload, PrPayload};
+use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use crate::AppState;
 
 const DELIVERY_TTL: Duration = Duration::from_secs(60);
@@ -177,7 +177,10 @@ fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessa
     };
 
     let description = truncate(
-        issue.body.as_deref().unwrap_or("_No description provided._"),
+        issue
+            .body
+            .as_deref()
+            .unwrap_or("_No description provided._"),
         300,
     );
 

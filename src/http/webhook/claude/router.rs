@@ -1,9 +1,11 @@
 use axum::{routing::post, Router};
 use utoipa::OpenApi;
 
-use super::dto::{Component, ComponentUpdate, Incident, IncidentUpdate, Meta, Page, WebhookPayload};
-use crate::AppState;
+use super::dto::{
+    Component, ComponentUpdate, Incident, IncidentUpdate, Meta, Page, WebhookPayload,
+};
 use super::handler;
+use crate::AppState;
 
 #[derive(OpenApi)]
 #[openapi(
