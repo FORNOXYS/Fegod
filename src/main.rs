@@ -54,11 +54,12 @@ async fn main() {
             cfg.claude_status_webhook_url,
             cfg.public_url,
             cfg.bot_token,
-            cfg.command_channel_id.map(serenity::ChannelId::new),
-            cfg.issue_channel_id.map(serenity::ChannelId::new),
-            cfg.github_app_id,
-            cfg.github_private_key,
-            cfg.github_repo,
+            cfg.channel_id.map(serenity::ChannelId::new),
+            bot::GithubConfig {
+                app_id: cfg.github_app_id,
+                private_key: cfg.github_private_key,
+                repo: cfg.github_repo,
+            },
         )
         .await
         {

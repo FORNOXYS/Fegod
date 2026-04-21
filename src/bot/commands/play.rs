@@ -1,11 +1,11 @@
-use crate::bot::{check_command_channel, Context, Error};
+use crate::bot::{check_channel, Context, Error};
 use songbird::input::{Compose, YoutubeDl};
 
 // songbird 0.4 depends on reqwest 0.11; the project uses 0.12 — incompatible Client types.
 use reqwest_v11::Client as SongbirdClient;
 
 /// Play a song in your current voice channel (song name or YouTube URL).
-#[poise::command(slash_command, guild_only, check = "check_command_channel")]
+#[poise::command(slash_command, guild_only, check = "check_channel")]
 pub async fn play(
     ctx: Context<'_>,
     #[description = "Song name or YouTube URL"] query: String,
@@ -67,7 +67,7 @@ pub async fn play(
 }
 
 /// Stop playback and disconnect the bot from its voice channel.
-#[poise::command(slash_command, guild_only, check = "check_command_channel")]
+#[poise::command(slash_command, guild_only, check = "check_channel")]
 pub async fn stop(ctx: Context<'_>) -> Result<(), Error> {
     let guild_id = ctx.guild_id().unwrap();
 
