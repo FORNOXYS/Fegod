@@ -1,0 +1,18 @@
+[package]
+authors = ["Lakelezz <lakelezz@protonmail.ch>"]
+description = "FFI-Binding to Opus, dynamically or statically linked for Windows and UNIX."
+edition = "2018"
+license = "ISC"
+name = "audiopus_sys"
+version = "0.2.2"
+
+[build-dependencies.cmake]
+version = "0.1"
+
+[build-dependencies.pkg-config]
+version = "0.3"
+
+[features]
+default = []
+dynamic = []
+static = []
