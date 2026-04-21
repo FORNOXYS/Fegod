@@ -106,7 +106,8 @@ fn build_incident_message(incident: &Incident, now: &str) -> WebhookMessage {
 
     let description = incident
         .latest_update_body()
-        .or(incident.body.as_deref())
+        .filter(|b| !b.is_empty())
+        .or_else(|| incident.body.as_deref().filter(|b| !b.is_empty()))
         .unwrap_or("No details provided.")
         .to_string();
 

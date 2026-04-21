@@ -226,7 +226,7 @@ See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In 
 1. `src/providers/<name>.rs` — deserialization types.
 2. `src/providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`.
 3. Register the module in `src/providers/mod.rs`.
-4. Add a route in `src/main.rs`.
+4. In `src/http/router.rs`: merge `providers::<name>_handler::routes()` and add its `ApiDoc` to `api_doc`.
 
 ---
 

@@ -93,8 +93,9 @@ POST /webhook/github      →  providers::github_handler::handle_webhook
 src/
   main.rs                   — env, AppState, HTTP router, tokio::select!
   config.rs                 — Config struct loaded from environment variables
-  discord.rs                — Discord embed types, color constants, send_webhook
-  github.rs                 — GitHub App authentication (JWT) and issue creation
+  util/
+    discord.rs              — Discord embed types, color constants, send_webhook
+    github.rs               — GitHub App authentication (JWT) and issue creation
   bot/
     mod.rs                  — Data, Error, Context, check_channel, build_framework
     commands/
