@@ -1,26 +1,16 @@
-use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode, routing::post, Router};
+use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode};
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::time::{Duration, Instant};
-use utoipa::OpenApi;
 
+use super::dto::{IssuePayload, PrPayload};
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
-use crate::types::github::{IssuePayload, PrPayload};
 use crate::AppState;
 
 const DELIVERY_TTL: Duration = Duration::from_secs(60);
-
-pub fn routes() -> Router<AppState> {
-    Router::new().route("/webhook/github", post(handle_github_webhook))
-}
-
-#[derive(OpenApi)]
-#[openapi(
-    paths(handle_github_webhook),
-    tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
-)]
-pub struct ApiDoc;
+const GITHUB_AVATAR_URL: &str =
+    "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png";
 
 #[utoipa::path(
     post,
@@ -37,7 +27,7 @@ pub struct ApiDoc;
     ),
     tag = "Webhooks"
 )]
-pub async fn handle_github_webhook(
+pub(super) async fn handle_github_webhook(
     State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
@@ -108,9 +98,8 @@ pub async fn handle_github_webhook(
         return StatusCode::OK;
     };
 
-    tracing::info!("Received GitHub {} event", event_type);
-    tracing::info!("Len of Embed Messages: {}", message.embeds.len());
     tracing::info!("Forwarding GitHub {} event to Discord webhook", event_type);
+    tracing::debug!("Embed count: {}", message.embeds.len());
 
     if let Err(e) = crate::discord::send_webhook(&state.client, webhook_url, &message).await {
         tracing::error!("Failed to send GitHub status Discord notification: {}", e);
@@ -120,8 +109,6 @@ pub async fn handle_github_webhook(
     tracing::info!("GitHub {} notification sent to Discord", event_type);
     StatusCode::OK
 }
-
-// ── Pull request embeds ───────────────────────────────────────────────────────
 
 fn build_pr_message(payload: &PrPayload, now: &str) -> Option<WebhookMessage> {
     let pr = &payload.pull_request;
@@ -169,12 +156,9 @@ fn build_pr_message(payload: &PrPayload, now: &str) -> Option<WebhookMessage> {
             timestamp: now.to_string(),
         }],
         username: "GitHub".to_string(),
-        avatar_url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
-            .to_string(),
+        avatar_url: GITHUB_AVATAR_URL.to_string(),
     })
 }
-
-// ── Issue embeds ──────────────────────────────────────────────────────────────
 
 fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessage> {
     let issue = &payload.issue;
@@ -238,18 +222,14 @@ fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessa
             timestamp: now.to_string(),
         }],
         username: "GitHub".to_string(),
-        avatar_url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
-            .to_string(),
+        avatar_url: GITHUB_AVATAR_URL.to_string(),
     })
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 fn github_footer() -> EmbedFooter {
     EmbedFooter {
         text: "github.com".to_string(),
-        icon_url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
-            .to_string(),
+        icon_url: GITHUB_AVATAR_URL.to_string(),
     }
 }
 

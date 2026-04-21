@@ -55,6 +55,8 @@ Copy `.env.example` to `.env` before running:
 | `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
 | `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
+| `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
+| `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
 | `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture
@@ -65,16 +67,22 @@ The binary runs two concurrent tasks via `tokio::select!`:
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /                    →  http::site::home::home
-GET  /redoc               →  utoipa_redoc (OpenAPI UI)
-GET  /health              →  http::api::health::health
-GET  /favicon.ico         →  http::site::logo::favicon
-GET  /assets/logo.png     →  http::site::logo::logo_hv
-GET  /assets/logo-icon.png→  http::site::logo::logo_icon
-GET  /tos                 →  http::site::legal::tos
-GET  /privacy             →  http::site::legal::privacy
-POST /webhook/claude      →  http::webhook::claude_handler::handle_claude_status_webhook
-POST /webhook/github      →  http::webhook::github_handler::handle_github_webhook
+GET  /                                  →  http::site::home
+GET  /redoc                             →  utoipa_redoc (OpenAPI UI)
+GET  /music                             →  http::site::music
+GET  /favicon.ico                       →  http::site::logo::favicon
+GET  /assets/logo.png                   →  http::site::logo::logo_hv
+GET  /assets/logo-icon.png              →  http::site::logo::logo_icon
+GET  /tos                               →  http::site::legal::tos
+GET  /privacy                           →  http::site::legal::privacy
+POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
+POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
+GET  /api/health                        →  http::api::health::handler::health
+GET  /api/music/{guild_id}/now-playing  →  http::api::music::handler::now_playing
+POST /api/music/{guild_id}/pause        →  http::api::music::handler::toggle_pause
+POST /api/music/{guild_id}/skip         →  http::api::music::handler::skip
+POST /api/music/{guild_id}/stop         →  http::api::music::handler::stop
+POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_loop
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
@@ -83,8 +91,20 @@ POST /webhook/github      →  http::webhook::github_handler::handle_github_webh
 /report feature   →  bot::commands::report (subcommand)
 /test-status      →  bot::commands::test_status
 /test-resolved    →  bot::commands::test_resolved
-/play             →  bot::commands::play
-/stop             →  bot::commands::play (stop subcommand)
+/music play       →  bot::commands::music::play
+/music stop       →  bot::commands::music::stop
+/music pause      →  bot::commands::music::controls
+/music resume     →  bot::commands::music::controls
+/music skip       →  bot::commands::music::controls
+/music loop       →  bot::commands::music::controls
+/music shuffle    →  bot::commands::music::controls
+/music now        →  bot::commands::music::player_info
+/music volume     →  bot::commands::music::player_info
+/music seek       →  bot::commands::music::player_info
+/music queue      →  bot::commands::music::queue
+/music queue-remove  →  bot::commands::music::queue
+/music queue-clear   →  bot::commands::music::queue
+/music queue-move    →  bot::commands::music::queue
 ```
 
 **Module layout:**
@@ -94,42 +114,66 @@ src/
   main.rs                   — env, AppState, HTTP router, tokio::select!
   config.rs                 — Config struct loaded from environment variables
   util/
-    discord.rs              — Discord embed types, color constants, send_webhook
-    github.rs               — GitHub App authentication (JWT) and issue creation
+    discord.rs              — WebhookMessage/Embed types, color constants, send_webhook
+    github.rs               — GitHub App JWT authentication and issue creation
+    lavalink_events.rs      — Lavalink lifecycle hooks (ready, track_start, track_end, loop logic)
   bot/
-    mod.rs                  — Data, Error, Context, check_channel, build_framework
+    mod.rs                  — Data, Error, Context, GithubConfig, LavalinkConfig, build_framework
     commands/
       mod.rs                — all() vec
       help.rs               — /help — command reference embed
       ping.rs               — /ping — liveness check
       api_docs.rs           — /api-docs — shows webhook server URL
-      report.rs             — /report bug + /report feature (modal, GitHub issue)
+      report.rs             — /report bug + /report feature (modal → GitHub issue)
       test_status.rs        — /test-status — sends a test investigating embed
       test_resolved.rs      — /test-resolved — sends a test resolved embed
-      play.rs               — /play + /stop — voice channel audio playback
-  types/
-    claude.rs               — Atlassian Statuspage deserialization types
-    github.rs               — GitHub webhook payload types (PullRequest, Issue)
+      music/
+        mod.rs              — /music parent command, subcommand registration
+        play.rs             — /music play — search and queue a track
+        stop.rs             — /music stop — stop playback and leave voice channel
+        controls.rs         — /music pause, resume, skip, loop, shuffle
+        player_info.rs      — /music now, volume, seek (interactive button panel)
+        queue.rs            — /music queue, queue-remove, queue-clear, queue-move (paginated)
+        helpers.rs          — LoopMode, PlayerData, format_ms, progress_bar, join_voice, macros
   http/
     mod.rs
     router.rs               — top-level assembler: merges api, site, and webhook routers
     api/
       mod.rs
-      router.rs             — merges API routes and OpenAPI fragments
-      health.rs             — GET /health (JSON)
+      router.rs             — nests health and music under /api
+      health/
+        mod.rs              — re-exports routes and ApiDoc
+        dto.rs              — HealthResponse
+        handler.rs          — GET /api/health
+        router.rs           — route registration and OpenAPI fragment
+      music/
+        mod.rs              — re-exports routes and ApiDoc
+        dto.rs              — NowPlayingResponse, TrackInfo, LoopModeDto, ActionResponse, ErrorResponse
+        handler.rs          — now_playing, toggle_pause, skip, stop, cycle_loop
+        router.rs           — route registration and OpenAPI fragment
     site/
       mod.rs
       router.rs             — merges static site routes
       home.rs               — GET /
       logo.rs               — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
       legal.rs              — GET /tos, /privacy (embedded HTML)
+      music.rs              — GET /music (music control web UI)
     webhook/
       mod.rs
       router.rs             — merges webhook routes and OpenAPI fragments
-      claude_handler.rs     — dispatches incident/component, builds WebhookMessage
-      github_handler.rs     — verifies signature, dispatches PR/issue, builds WebhookMessage
+      claude/
+        mod.rs              — re-exports routes and ApiDoc
+        dto.rs              — WebhookPayload, Incident, Component, ComponentUpdate, etc.
+        handler.rs          — POST /webhook/claude — builds and forwards Discord embeds
+        router.rs           — route registration and OpenAPI fragment
+      github/
+        mod.rs              — re-exports routes and ApiDoc
+        dto.rs              — PrPayload, IssuePayload, GitHubUser, etc.
+        handler.rs          — POST /webhook/github — sig verify, dedup, Discord notify
+        router.rs           — route registration and OpenAPI fragment
   assets/
     home.html               — home page template (embedded via include_str!)
+    music.html              — music control web UI (embedded via include_str!)
     tos.html                — terms of service page (embedded via include_str!)
     privacy.html            — privacy policy page (embedded via include_str!)
     logos/                  — PNG logo files (embedded at compile time)
@@ -144,9 +188,12 @@ src/
 
 **Adding a new status provider** (see [CONTRIBUTING.md §New status provider](CONTRIBUTING.md#new-status-provider)):
 
-1. Add `types/<name>.rs` — deserialization types; register in `types/mod.rs`
-2. Add `http/webhook/<name>_handler.rs` — handler that builds a `WebhookMessage`; register in `http/webhook/mod.rs`
-3. Add the handler's `routes()` and `ApiDoc` to `http/webhook/router.rs`
+1. Create `src/http/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
+2. `dto.rs` — deserialization types; annotate with `#[derive(Deserialize)]` (add `ToSchema` for OpenAPI)
+3. `handler.rs` — handler function that verifies the request, builds a `WebhookMessage`, and calls `discord::send_webhook`
+4. `mod.rs` — `mod dto; mod handler; mod router; pub use router::{routes, ApiDoc};`
+5. `router.rs` — `routes()` returning `Router<AppState>` and `ApiDoc` struct with `#[derive(OpenApi)]`
+6. Register in `src/http/webhook/mod.rs` (`mod <name>;`) and add to `src/http/webhook/router.rs` (`routes()` and `api_doc()`)
 
 **Two Atlassian event types handled:**
 
@@ -160,6 +207,14 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 - **`pull_request`** — opened (including draft), ready_for_review, reopened, closed, merged
 - **`issues`** — opened, reopened, closed (PR-backed issues are deduplicated and skipped)
 - Webhook signature is verified via `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is set
+
+**Music system:**
+
+- Requires a running Lavalink v4 server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
+- `LavalinkClient` is stored in an `Arc<OnceLock<LavalinkClient>>` shared between the bot and the HTTP API layer
+- Per-player state (loop mode) is stored in `PlayerData` (an `Arc`-wrapped struct with a `Mutex<LoopMode>`)
+- Loop logic runs in `util/lavalink_events.rs`: `track_end` re-queues the track or appends it to the back depending on `LoopMode`
+- The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status
 
 ## Contribution & Version Control
 

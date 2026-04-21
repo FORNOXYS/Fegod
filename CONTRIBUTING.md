@@ -204,7 +204,7 @@ Additional guidelines:
 
 - No `#[allow(clippy::...)]` suppressions without a comment explaining why.
 - No `unwrap()` in production paths — use `?` or handle the error explicitly.
-- Keep modules focused. New slash commands go in `src/bot/commands/`, new providers in `src/providers/`.
+- Keep modules focused. New slash commands go in `src/bot/commands/`, new status providers in `src/http/webhook/`.
 - Embed all static assets with `include_bytes!` / `include_str!` — no runtime file reads.
 
 ---
@@ -223,9 +223,9 @@ See the [CLAUDE.md](CLAUDE.md#adding-a-new-slash-command) quick-reference. In sh
 
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In short:
 
-1. `src/types/<name>.rs` — deserialization types; add `pub mod <name>;` to `src/types/mod.rs`.
-2. `src/http/webhook/<name>_handler.rs` — handler that builds a `WebhookMessage`; add `pub mod <name>_handler;` to `src/http/webhook/mod.rs`.
-3. In `src/http/webhook/router.rs`: add the handler's `routes()` and `ApiDoc` to `routes()` and `api_doc()`.
+1. Create `src/http/webhook/<name>/` with four files: `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` — following the `claude/` or `github/` module as a template.
+2. `mod.rs` re-exports `routes` and `ApiDoc` from `router.rs`.
+3. Register in `src/http/webhook/mod.rs` (`mod <name>;`) and wire up in `src/http/webhook/router.rs`.
 
 ---
 

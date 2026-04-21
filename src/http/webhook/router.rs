@@ -1,17 +1,20 @@
 use axum::Router;
 use utoipa::OpenApi;
 
-use crate::http::webhook::{claude_handler, github_handler};
+use super::{claude, github};
 use crate::AppState;
 
 pub fn routes() -> Router<AppState> {
-    Router::new()
-        .merge(claude_handler::routes())
-        .merge(github_handler::routes())
+    Router::new().nest(
+        "/webhook",
+        Router::new()
+            .merge(claude::routes())
+            .merge(github::routes()),
+    )
 }
 
 pub fn api_doc() -> utoipa::openapi::OpenApi {
-    let mut doc = claude_handler::ApiDoc::openapi();
-    doc.merge(github_handler::ApiDoc::openapi());
+    let mut doc = claude::ApiDoc::openapi();
+    doc.merge(github::ApiDoc::openapi());
     doc
 }

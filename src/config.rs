@@ -1,24 +1,24 @@
-pub struct Config {
-    pub claude_status_webhook_url: String,
-    pub bot_token: String,
-    pub port: u16,
-    pub public_url: String,
-    pub channel_id: Option<u64>,
-    pub github_app_id: Option<String>,
-    pub github_private_key: Option<String>,
-    pub github_repo: Option<String>,
+pub(crate) struct Config {
+    pub(crate) claude_status_webhook_url: String,
+    pub(crate) bot_token: String,
+    pub(crate) port: u16,
+    pub(crate) public_url: String,
+    pub(crate) channel_id: Option<u64>,
+    pub(crate) github_app_id: Option<String>,
+    pub(crate) github_private_key: Option<String>,
+    pub(crate) github_repo: Option<String>,
     /// Discord webhook URL for the GitHub status channel.
-    pub github_webhook_url: Option<String>,
+    pub(crate) github_webhook_url: Option<String>,
     /// Secret used to verify X-Hub-Signature-256 from GitHub.
-    pub github_webhook_secret: Option<String>,
-    /// Lavalink server address in `host:port` format.
-    pub lavalink_host: Option<String>,
+    pub(crate) github_webhook_secret: Option<String>,
+    /// Lavalink server address (with optional scheme prefix, e.g. `http://host:2333`).
+    pub(crate) lavalink_host: Option<String>,
     /// Lavalink server password.
-    pub lavalink_password: Option<String>,
+    pub(crate) lavalink_password: Option<String>,
 }
 
 impl Config {
-    pub fn from_env() -> Self {
+    pub(crate) fn from_env() -> Self {
         let bot_token = require("DISCORD_BOT_TOKEN");
         let port = optional("PORT")
             .and_then(|v| v.parse().ok())
@@ -51,7 +51,7 @@ impl Config {
         }
     }
 
-    pub fn log_startup(&self) {
+    pub(crate) fn log_startup(&self) {
         tracing::info!("HTTP server port     : {}", self.port);
         tracing::info!("Public URL           : {}", self.public_url);
 
