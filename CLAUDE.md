@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> For contribution workflow, branch naming, commit conventions, and the release process, see [CONTRIBUTE.md](CONTRIBUTE.md).
+> For contribution workflow, branch naming, commit conventions, and the release process, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## First-time setup
 
@@ -45,13 +45,16 @@ Copy `.env.example` to `.env` before running:
 
 | Variable                            | Required | Default                                   | Description                                                   |
 | ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
-| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL                                   |
 | `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                       |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts          |
 | `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
 | `PORT`                              | No       | `8080`                                    | HTTP listen port                                              |
 | `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                    |
-| `GITHUB_TOKEN`                      | No       | —                                         | GitHub PAT (repo issues write scope) for auto-creating issues |
-| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format                            |
+| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts        |
+| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)           |
+| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
+| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
+| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
 | `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture
@@ -65,16 +68,23 @@ The binary runs two concurrent tasks via `tokio::select!`:
 GET  /                    →  http::home::home
 GET  /redoc               →  utoipa_redoc (OpenAPI UI)
 GET  /health              →  http::health::health
+GET  /favicon.ico         →  http::logo::favicon
 GET  /assets/logo.png     →  http::logo::logo_hv
 GET  /assets/logo-icon.png→  http::logo::logo_icon
+GET  /tos                 →  http::legal::tos
+GET  /privacy             →  http::legal::privacy
 POST /webhook/claude      →  providers::claude_handler::claude_status_webhook
+POST /webhook/github      →  providers::github_handler::handle_webhook
 
+/help             →  bot::commands::help
 /ping             →  bot::commands::ping
 /api-docs         →  bot::commands::api_docs
 /report bug       →  bot::commands::report (subcommand)
 /report feature   →  bot::commands::report (subcommand)
 /test-status      →  bot::commands::test_status
 /test-resolved    →  bot::commands::test_resolved
+/play             →  bot::commands::play
+/stop             →  bot::commands::play (stop subcommand)
 ```
 
 **Module layout:**
@@ -82,43 +92,53 @@ POST /webhook/claude      →  providers::claude_handler::claude_status_webhook
 ```
 src/
   main.rs                   — env, AppState, HTTP router, tokio::select!
-  discord.rs                — Discord webhook API types + send_webhook
+  config.rs                 — Config struct loaded from environment variables
+  discord.rs                — Discord embed types, color constants, send_webhook
+  github.rs                 — GitHub App authentication (JWT) and issue creation
   bot/
     mod.rs                  — Data, Error, Context, check_channel, build_framework
     commands/
       mod.rs                — all() vec
-      ping.rs
-      api_docs.rs
-      report.rs             — /report bug + /report feature
-      test_status.rs
-      test_resolved.rs
+      help.rs               — /help — command reference embed
+      ping.rs               — /ping — liveness check
+      api_docs.rs           — /api-docs — shows webhook server URL
+      report.rs             — /report bug + /report feature (modal, GitHub issue)
+      test_status.rs        — /test-status — sends a test investigating embed
+      test_resolved.rs      — /test-resolved — sends a test resolved embed
+      play.rs               — /play + /stop — voice channel audio playback
   http/
     mod.rs
-    health.rs               — GET /health
+    router.rs               — merges all routes and OpenAPI fragments
+    health.rs               — GET /health (JSON)
     home.rs                 — GET /
-    logo.rs                 — GET /assets/logo*.png (embedded via include_bytes!)
+    logo.rs                 — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
+    legal.rs                — GET /tos, /privacy (embedded HTML)
   providers/
     mod.rs
     claude.rs               — Atlassian Statuspage deserialization types
     claude_handler.rs       — dispatches incident/component, builds WebhookMessage
+    github.rs               — GitHub webhook payload types (PullRequest, Issue)
+    github_handler.rs       — verifies signature, dispatches PR/issue, builds WebhookMessage
   assets/
     home.html               — home page template (embedded via include_str!)
+    tos.html                — terms of service page (embedded via include_str!)
+    privacy.html            — privacy policy page (embedded via include_str!)
     logos/                  — PNG logo files (embedded at compile time)
 ```
 
-**Adding a new slash command** (see [CONTRIBUTE.md §New slash command](CONTRIBUTE.md#new-slash-command)):
+**Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
 
 1. Create `src/bot/commands/<name>.rs` with the `#[poise::command]` function
 2. Import `use crate::bot::{check_channel, Context, Error};`
 3. Add `mod <name>;` and `pub use <name>::<name>;` in `src/bot/commands/mod.rs`
 4. Add `<name>()` to the `vec!` in `all()`
 
-**Adding a new status provider** (see [CONTRIBUTE.md §New status provider](CONTRIBUTE.md#new-status-provider)):
+**Adding a new status provider** (see [CONTRIBUTING.md §New status provider](CONTRIBUTING.md#new-status-provider)):
 
 1. Add `providers/<name>.rs` — deserialization types
 2. Add `providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`
 3. Register the module in `providers/mod.rs`
-4. Add a route in `main.rs`: `.route("/webhook/<name>", post(providers::<name>_handler::handle_webhook))`
+4. In `http/router.rs`: merge `providers::<name>_handler::routes()` and add its `ApiDoc` to `api_doc`
 
 **Two Atlassian event types handled:**
 
@@ -127,9 +147,15 @@ src/
 
 Embed colors: incident `status` takes priority (investigating/identified/monitoring/resolved), then `impact` (critical/major/minor/maintenance). Component colors use only the new `status`.
 
+**GitHub events handled:**
+
+- **`pull_request`** — opened (including draft), ready_for_review, reopened, closed, merged
+- **`issues`** — opened, reopened, closed (PR-backed issues are deduplicated and skipped)
+- Webhook signature is verified via `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is set
+
 ## Contribution & Version Control
 
-See [CONTRIBUTE.md](CONTRIBUTE.md) for:
+See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
 - Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`)
 - Conventional commit format and types

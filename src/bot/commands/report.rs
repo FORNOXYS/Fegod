@@ -42,13 +42,22 @@ async fn bug(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     };
 
     let author_name = ctx.author().name.clone();
-    let github_url = create_bug_issue(
-        ctx.data(),
-        &modal_data.description,
-        modal_data.steps.as_deref(),
-        &author_name,
-    )
-    .await?;
+    let title = format!(
+        "Bug: {}",
+        modal_data.description.chars().take(80).collect::<String>()
+    );
+    let body = match modal_data.steps.as_deref() {
+        Some(s) => format!(
+            "**Reported by:** {}\n\n**Description:**\n{}\n\n**Steps to reproduce:**\n{}",
+            author_name, modal_data.description, s
+        ),
+        None => format!(
+            "**Reported by:** {}\n\n**Description:**\n{}",
+            author_name, modal_data.description
+        ),
+    };
+
+    let github_url = create_github_issue(ctx.data(), &title, &body, &["bug"]).await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -76,7 +85,16 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     };
 
     let author_name = ctx.author().name.clone();
-    let github_url = create_feature_issue(ctx.data(), &modal_data.request, &author_name).await?;
+    let title = format!(
+        "Feature: {}",
+        modal_data.request.chars().take(80).collect::<String>()
+    );
+    let body = format!(
+        "**Requested by:** {}\n\n**Description:**\n{}",
+        author_name, modal_data.request
+    );
+
+    let github_url = create_github_issue(ctx.data(), &title, &body, &["enhancement"]).await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -96,11 +114,13 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-async fn create_bug_issue(
+/// Creates a GitHub issue via the configured GitHub App, returning the issue URL.
+/// Returns `None` if GitHub App credentials are not configured.
+async fn create_github_issue(
     data: &Data,
-    description: &str,
-    steps: Option<&str>,
-    author_name: &str,
+    title: &str,
+    body: &str,
+    labels: &[&str],
 ) -> Result<Option<String>, Error> {
     let (Some(app_id), Some(private_key), Some(repo)) = (
         &data.github_app_id,
@@ -110,63 +130,14 @@ async fn create_bug_issue(
         return Ok(None);
     };
 
-    let title = format!("Bug: {}", description.chars().take(80).collect::<String>());
-    let body = match steps {
-        Some(s) => format!(
-            "**Reported by:** {}\n\n**Description:**\n{}\n\n**Steps to reproduce:**\n{}",
-            author_name, description, s
-        ),
-        None => format!(
-            "**Reported by:** {}\n\n**Description:**\n{}",
-            author_name, description
-        ),
-    };
-
     let url = crate::github::create_issue(
         &data.http_client,
         app_id,
         private_key,
         repo,
-        &title,
-        &body,
-        &["bug"],
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!("GitHub issue creation failed: {}", e);
-        e
-    })?;
-
-    Ok(Some(url))
-}
-
-async fn create_feature_issue(
-    data: &Data,
-    request: &str,
-    author_name: &str,
-) -> Result<Option<String>, Error> {
-    let (Some(app_id), Some(private_key), Some(repo)) = (
-        &data.github_app_id,
-        &data.github_private_key,
-        &data.github_repo,
-    ) else {
-        return Ok(None);
-    };
-
-    let title = format!("Feature: {}", request.chars().take(80).collect::<String>());
-    let body = format!(
-        "**Requested by:** {}\n\n**Description:**\n{}",
-        author_name, request
-    );
-
-    let url = crate::github::create_issue(
-        &data.http_client,
-        app_id,
-        private_key,
-        repo,
-        &title,
-        &body,
-        &["enhancement"],
+        title,
+        body,
+        labels,
     )
     .await
     .map_err(|e| {

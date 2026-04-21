@@ -32,13 +32,21 @@ pub struct EmbedFooter {
     pub icon_url: String,
 }
 
+/// Green — component is fully operational.
 pub const COLOR_OPERATIONAL: u32 = 0x2ECC71;
+/// Amber — component has degraded performance.
 pub const COLOR_DEGRADED: u32 = 0xF39C12;
+/// Orange — component has a partial outage.
 pub const COLOR_PARTIAL_OUTAGE: u32 = 0xE67E22;
+/// Red — component has a major outage.
 pub const COLOR_MAJOR_OUTAGE: u32 = 0xE74C3C;
+/// Green — incident resolved; intentionally the same hue as `COLOR_OPERATIONAL`.
 pub const COLOR_RESOLVED: u32 = 0x2ECC71;
+/// Blue — incident is being investigated.
 pub const COLOR_INVESTIGATING: u32 = 0x3498DB;
+/// Amber — incident root cause has been identified.
 pub const COLOR_IDENTIFIED: u32 = 0xF39C12;
+/// Purple — a fix is deployed and being monitored.
 pub const COLOR_MONITORING: u32 = 0x9B59B6;
 
 pub fn impact_color(impact: Option<&str>, status: &str) -> u32 {

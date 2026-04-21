@@ -1,6 +1,6 @@
 # Fegod Discord Bot
 
-A Rust-based Discord bot and webhook gateway for FORNOXYS. Currently bridges status page events (starting with [status.claude.ai](https://status.claude.ai)) to formatted Discord embeds, with room to grow into more features over time.
+A Rust-based Discord bot and webhook gateway for FORNOXYS. Bridges status page events (Claude, GitHub) to formatted Discord embeds, and provides slash commands for reports, playback, and diagnostics.
 
 ## How it works
 
@@ -21,30 +21,38 @@ Incidents and component status changes are rendered as color-coded Discord embed
 
 ## Slash commands
 
-| Command                   | Description                                            |
-| ------------------------- | ------------------------------------------------------ |
-| `/ping`                   | Check the bot is online                                |
-| `/api-docs`               | Show the API documentation URL (ephemeral)             |
-| `/feature-request <text>` | Submit a feature request to the configured channel     |
-| `/test-status`            | Send a test investigating embed to the webhook channel |
-| `/test-resolved`          | Send a test resolved embed to the webhook channel      |
+| Command          | Description                                                         |
+| ---------------- | ------------------------------------------------------------------- |
+| `/help`          | Show all available commands                                         |
+| `/ping`          | Check the bot is online                                             |
+| `/api-docs`      | Show the API documentation URL (ephemeral)                          |
+| `/report bug`    | Submit a bug report via modal — filed as a GitHub issue             |
+| `/report feature`| Submit a feature request via modal — filed as a GitHub issue        |
+| `/test-status`   | Send a test investigating embed to the Claude webhook channel       |
+| `/test-resolved` | Send a test resolved embed to the Claude webhook channel            |
+| `/play <query>`  | Play a song in your voice channel (song name or YouTube URL)        |
+| `/stop`          | Stop playback and disconnect from the voice channel                 |
 
 ## HTTP endpoints
 
-| Method | Path                    | Description                           |
-| ------ | ----------------------- | ------------------------------------- |
-| `GET`  | `/`                     | Home page                             |
-| `GET`  | `/redoc`                | Interactive API documentation         |
-| `GET`  | `/health`               | Health check (JSON)                   |
-| `GET`  | `/assets/logo.png`      | FORNOXYS horizontal logo              |
-| `GET`  | `/assets/logo-icon.png` | FORNOXYS round icon                   |
-| `POST` | `/webhook/claude`       | Atlassian Statuspage webhook receiver |
+| Method | Path                    | Description                                        |
+| ------ | ----------------------- | -------------------------------------------------- |
+| `GET`  | `/`                     | Home page                                          |
+| `GET`  | `/redoc`                | Interactive API documentation (ReDoc UI)           |
+| `GET`  | `/health`               | Health check (JSON — status, version, timestamp)   |
+| `GET`  | `/favicon.ico`          | FORNOXYS icon                                      |
+| `GET`  | `/assets/logo.png`      | FORNOXYS horizontal logo                           |
+| `GET`  | `/assets/logo-icon.png` | FORNOXYS round icon                                |
+| `GET`  | `/tos`                  | Terms of service page                              |
+| `GET`  | `/privacy`              | Privacy policy page                                |
+| `POST` | `/webhook/claude`       | Atlassian Statuspage webhook receiver              |
+| `POST` | `/webhook/github`       | GitHub webhook receiver (pull requests and issues) |
 
 ## Requirements
 
 - Rust 1.75+
-- A Discord channel webhook URL
 - A Discord bot token
+- A Discord channel webhook URL (for Claude status alerts)
 - A public HTTPS endpoint (for the status provider to reach)
 
 ## Setup
@@ -58,7 +66,7 @@ git config core.hooksPath .githooks   # activate pre-commit hooks
 cp .env.example .env
 ```
 
-Edit `.env`:
+Edit `.env` with at minimum:
 
 ```env
 DISCORD_CLAUDE_STATUS_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
@@ -98,25 +106,30 @@ Go to [status.claude.ai](https://status.claude.ai) → **Subscribe to updates** 
 https://YOUR_PUBLIC_HOST/webhook/claude
 ```
 
-Or use the `/api-docs` Discord command to get the URL.
+Or use the `/api-docs` Discord command to get the full base URL.
 
 ## Environment variables
 
-| Variable                            | Required | Default                                   | Description                                       |
-| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------- |
-| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL                       |
-| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal           |
-| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs` command     |
-| `PORT`                              | No       | `8080`                                    | HTTP listen port                                  |
-| `DISCORD_COMMAND_CHANNEL_ID`        | No       | —                                         | Restrict slash commands to one channel            |
-| `DISCORD_ISSUE_CHANNEL_ID`          | No       | —                                         | Channel to receive `/feature-request` submissions |
-| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                        |
+| Variable                            | Required | Default                                   | Description                                                   |
+| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
+| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                       |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts          |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs`                         |
+| `PORT`                              | No       | `8080`                                    | HTTP listen port                                              |
+| `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                    |
+| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts        |
+| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)           |
+| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
+| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
+| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
+| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Supported providers
 
-| Provider                                | Route                  |
-| --------------------------------------- | ---------------------- |
-| Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` |
+| Provider                                | Route                  | Env vars needed                      |
+| --------------------------------------- | ---------------------- | ------------------------------------ |
+| Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` | `DISCORD_CLAUDE_STATUS_WEBHOOK_URL`  |
+| GitHub (pull requests and issues)       | `POST /webhook/github` | `DISCORD_GITHUB_WEBHOOK_URL`         |
 
 ## Development
 
