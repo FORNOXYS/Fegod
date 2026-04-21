@@ -3,8 +3,7 @@ pub struct Config {
     pub bot_token: String,
     pub port: u16,
     pub public_url: String,
-    pub command_channel_id: Option<u64>,
-    pub issue_channel_id: Option<u64>,
+    pub channel_id: Option<u64>,
     pub github_app_id: Option<String>,
     pub github_private_key: Option<String>,
     pub github_repo: Option<String>,
@@ -22,9 +21,7 @@ impl Config {
             .unwrap_or(8080);
         let public_url =
             optional("PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}"));
-        let command_channel_id =
-            optional("DISCORD_COMMAND_CHANNEL_ID").and_then(|v| v.parse().ok());
-        let issue_channel_id = optional("DISCORD_ISSUE_CHANNEL_ID").and_then(|v| v.parse().ok());
+        let channel_id = optional("DISCORD_CHANNEL_ID").and_then(|v| v.parse().ok());
         let claude_status_webhook_url = require("DISCORD_CLAUDE_STATUS_WEBHOOK_URL");
         let github_app_id = optional("GITHUB_APP_ID");
         let github_private_key = optional("GITHUB_APP_PRIVATE_KEY");
@@ -37,8 +34,7 @@ impl Config {
             bot_token,
             port,
             public_url,
-            command_channel_id,
-            issue_channel_id,
+            channel_id,
             github_app_id,
             github_private_key,
             github_repo,
@@ -51,14 +47,9 @@ impl Config {
         tracing::info!("HTTP server port     : {}", self.port);
         tracing::info!("Public URL           : {}", self.public_url);
 
-        match self.command_channel_id {
-            Some(id) => tracing::info!("Command channel      : {}", id),
-            None => tracing::info!("Command channel      : unrestricted"),
-        }
-
-        match self.issue_channel_id {
-            Some(id) => tracing::info!("Feature request channel: {}", id),
-            None => tracing::info!("Feature request channel: not configured"),
+        match self.channel_id {
+            Some(id) => tracing::info!("Bot channel          : {}", id),
+            None => tracing::info!("Bot channel          : unrestricted"),
         }
 
         match (&self.github_app_id, &self.github_repo) {
