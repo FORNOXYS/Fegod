@@ -6,5 +6,5 @@ pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
 }
 
 pub async fn home() -> Html<&'static str> {
-    Html(include_str!("../assets/home.html"))
+    Html(include_str!("../../assets/home.html"))
 }

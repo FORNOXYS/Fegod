@@ -216,17 +216,16 @@ Additional guidelines:
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-slash-command) quick-reference. In short:
 
 1. Create `src/bot/commands/<name>.rs` with `#[poise::command]`.
-2. Import `use crate::bot::{check_command_channel, Context, Error};`.
+2. Import `use crate::bot::{check_channel, Context, Error};`.
 3. Register in `src/bot/commands/mod.rs` (`mod`, `pub use`, and add to `all()`).
 
 ### New status provider
 
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In short:
 
-1. `src/providers/<name>.rs` — deserialization types.
-2. `src/providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`.
-3. Register the module in `src/providers/mod.rs`.
-4. Add a route in `src/main.rs`.
+1. `src/types/<name>.rs` — deserialization types; add `pub mod <name>;` to `src/types/mod.rs`.
+2. `src/http/webhook/<name>_handler.rs` — handler that builds a `WebhookMessage`; add `pub mod <name>_handler;` to `src/http/webhook/mod.rs`.
+3. In `src/http/webhook/router.rs`: add the handler's `routes()` and `ApiDoc` to `routes()` and `api_doc()`.
 
 ---
 

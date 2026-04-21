@@ -16,13 +16,13 @@ pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
                         false,
                     )
                     .field(
-                        "/feature-request `<text>`",
-                        "Submit a feature request (use in the feature-request channel).",
+                        "/report bug",
+                        "Report a bug via a modal form — filed as a GitHub issue.",
                         false,
                     )
                     .field(
-                        "/bug-report `<description>` `[steps]`",
-                        "Report a bug (use in the feature-request channel).",
+                        "/report feature",
+                        "Submit a feature request via a modal form — filed as a GitHub issue.",
                         false,
                     )
                     .field(
@@ -33,6 +33,16 @@ pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
                     .field(
                         "/test-resolved",
                         "Send a test **resolved** incident embed to the webhook channel.",
+                        false,
+                    )
+                    .field(
+                        "/play `<query>`",
+                        "Play a song in your voice channel (song name or YouTube URL).",
+                        false,
+                    )
+                    .field(
+                        "/stop",
+                        "Stop playback and disconnect the bot from the voice channel.",
                         false,
                     )
                     .field("/help", "Show this command reference.", false),

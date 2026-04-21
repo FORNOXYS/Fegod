@@ -1,5 +1,4 @@
-pub mod health;
-pub mod home;
-pub mod legal;
-pub mod logo;
+pub mod api;
 pub mod router;
+pub mod site;
+pub mod webhook;

@@ -9,9 +9,9 @@ pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/assets/logo-icon.png", get(logo_icon))
 }
 
-const LOGO_HV: &[u8] = include_bytes!("../assets/logos/FORNOXYS_logo_RB_HV_white.png");
+const LOGO_HV: &[u8] = include_bytes!("../../assets/logos/FORNOXYS_logo_RB_HV_white.png");
 
-const LOGO_ICON: &[u8] = include_bytes!("../assets/logos/FORNOXYS_logo_RB_white.png");
+const LOGO_ICON: &[u8] = include_bytes!("../../assets/logos/FORNOXYS_logo_RB_white.png");
 
 pub async fn logo_hv() -> Response<axum::body::Body> {
     png_response(LOGO_HV)

@@ -1,9 +1,11 @@
 mod bot;
 mod config;
-mod discord;
-mod github;
 mod http;
-mod providers;
+mod types;
+mod util;
+
+pub use util::discord;
+pub use util::github;
 
 use poise::serenity_prelude as serenity;
 use reqwest::Client;
