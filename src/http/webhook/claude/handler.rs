@@ -1,33 +1,15 @@
-use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
+use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
 use tracing::{error, info};
-use utoipa::OpenApi;
-
-use crate::types::claude::{
-    Component, ComponentUpdate, Incident, IncidentUpdate, Meta, Page, WebhookPayload,
-};
-use crate::AppState;
-
-pub fn routes() -> Router<AppState> {
-    Router::new().route("/webhook/claude", post(handle_claude_status_webhook))
-}
-
-#[derive(OpenApi)]
-#[openapi(
-    paths(handle_claude_status_webhook),
-    components(schemas(
-        WebhookPayload, Meta, Page,
-        Incident, IncidentUpdate,
-        Component, ComponentUpdate,
-    )),
-    tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
-)]
-pub struct ApiDoc;
 
 use crate::discord::{
     self, component_status_color, format_status, impact_color, status_emoji, Embed, EmbedField,
     EmbedFooter, WebhookMessage,
 };
+use super::dto::{Component, ComponentUpdate, Incident, WebhookPayload};
+use crate::AppState;
+
+const CLAUDE_AVATAR_URL: &str = "https://cdn.brandfetch.io/idmJWF3N6i/theme/dark/symbol.png";
 
 #[utoipa::path(
     post,
@@ -39,7 +21,7 @@ use crate::discord::{
     ),
     tag = "Webhooks"
 )]
-pub async fn handle_claude_status_webhook(
+pub(super) async fn handle_claude_status_webhook(
     State(state): State<AppState>,
     Json(payload): Json<WebhookPayload>,
 ) -> StatusCode {
@@ -123,7 +105,7 @@ fn build_incident_message(incident: &Incident, now: &str) -> WebhookMessage {
             timestamp: now.to_string(),
         }],
         username: "Claude Status".to_string(),
-        avatar_url: "https://cdn.brandfetch.io/idmJWF3N6i/theme/dark/symbol.png".to_string(),
+        avatar_url: CLAUDE_AVATAR_URL.to_string(),
     }
 }
 
@@ -162,14 +144,14 @@ fn build_component_message(
             timestamp: now.to_string(),
         }],
         username: "Claude Status".to_string(),
-        avatar_url: "https://cdn.brandfetch.io/idmJWF3N6i/theme/dark/symbol.png".to_string(),
+        avatar_url: CLAUDE_AVATAR_URL.to_string(),
     }
 }
 
 fn default_footer() -> EmbedFooter {
     EmbedFooter {
         text: "status.claude.ai".to_string(),
-        icon_url: "https://cdn.brandfetch.io/idmJWF3N6i/theme/dark/symbol.png".to_string(),
+        icon_url: CLAUDE_AVATAR_URL.to_string(),
     }
 }
 

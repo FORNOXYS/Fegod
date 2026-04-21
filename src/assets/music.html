@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Control · Fegod</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0d12;
+      --surface:  #16161f;
+      --elevated: #1e1e2a;
+      --border:   #2a2a3a;
+      --accent:   #7c5af0;
+      --accent-h: #9472f8;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --amber:    #f59e0b;
+      --text:     #e8e8f0;
+      --muted:    #6b6b88;
+      --radius:   14px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 20px;
+    }
+
+    /* ── Guild ID bar ── */
+    .guild-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .guild-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .guild-bar input::placeholder { color: var(--muted); }
+    .guild-bar input:focus { border-color: var(--accent); }
+
+    .btn-connect {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      transition: background .15s, opacity .15s;
+    }
+    .btn-connect:hover { background: var(--accent-h); }
+    .btn-connect:disabled { opacity: .4; cursor: default; }
+
+    /* ── Player card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Status badge ── */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      padding: 4px 10px;
+      text-transform: uppercase;
+    }
+    .badge-playing { background: #14532d44; color: var(--green); border: 1px solid #16a34a44; }
+    .badge-paused  { background: #78350f44; color: var(--amber); border: 1px solid #d9770644; }
+    .badge-idle    { background: #1e1e2a;   color: var(--muted); border: 1px solid var(--border); }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .badge-playing .dot { animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    .loop-badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+    }
+    .loop-badge.active { color: var(--accent); border-color: var(--accent); }
+
+    /* ── Track info ── */
+    .track-info { display: flex; flex-direction: column; gap: 4px; }
+
+    .track-title {
+      font-size: 18px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+    .track-title a { color: var(--text); text-decoration: none; }
+    .track-title a:hover { color: var(--accent-h); text-decoration: underline; }
+
+    .track-author {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* ── Progress ── */
+    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+
+    .progress-bar-bg {
+      background: var(--elevated);
+      border-radius: 999px;
+      height: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-bar-fill {
+      background: var(--accent);
+      border-radius: 999px;
+      height: 100%;
+      transition: width .5s linear;
+    }
+
+    .progress-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      align-items: center;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex: 1;
+      font-size: 13px;
+      font-weight: 600;
+      gap: 6px;
+      justify-content: center;
+      padding: 11px 0;
+      transition: background .12s, border-color .12s, color .12s, opacity .12s;
+    }
+    .ctrl-btn:hover:not(:disabled) { background: #25253a; border-color: #3a3a5a; }
+    .ctrl-btn:active:not(:disabled) { transform: scale(.97); }
+    .ctrl-btn:disabled { opacity: .3; cursor: default; }
+
+    .ctrl-btn.pause-btn.is-paused { border-color: var(--green); color: var(--green); }
+    .ctrl-btn.stop-btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+    .ctrl-btn.loop-btn.active { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Idle / error state ── */
+    .idle-msg {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 8px 0;
+      display: none;
+    }
+
+    .error-bar {
+      background: #7f1d1d44;
+      border: 1px solid #b91c1c44;
+      border-radius: var(--radius);
+      color: #fca5a5;
+      display: none;
+      font-size: 13px;
+      padding: 10px 14px;
+      text-align: center;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    footer {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="guild-bar">
+    <input id="guildInput" type="text" placeholder="Guild ID (server snowflake)" inputmode="numeric" />
+    <button class="btn-connect" id="connectBtn" onclick="connect()">Connect</button>
+  </div>
+
+  <div class="error-bar" id="errorBar"></div>
+
+  <div class="card" id="playerCard">
+    <!-- status row -->
+    <div class="status-row">
+      <span class="badge badge-idle" id="statusBadge">
+        <span class="dot"></span>
+        <span id="statusText">Idle</span>
+      </span>
+      <span class="loop-badge" id="loopBadge">Loop: Off</span>
+    </div>
+
+    <!-- track info -->
+    <div class="track-info" id="trackInfo">
+      <div class="idle-msg" id="idleMsg">Nothing is playing right now.</div>
+      <div class="track-title" id="trackTitle" style="display:none"></div>
+      <div class="track-author" id="trackAuthor" style="display:none"></div>
+    </div>
+
+    <!-- progress -->
+    <div class="progress-wrap" id="progressWrap" style="display:none">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="progress-times">
+        <span id="posTime">0:00</span>
+        <span id="lenTime">0:00</span>
+      </div>
+    </div>
+
+    <!-- controls -->
+    <div class="controls">
+      <button class="ctrl-btn pause-btn" id="pauseBtn" disabled onclick="action('pause')">
+        ⏸ Pause
+      </button>
+      <button class="ctrl-btn" id="skipBtn" disabled onclick="action('skip')">
+        ⏭ Skip
+      </button>
+      <button class="ctrl-btn stop-btn" id="stopBtn" disabled onclick="action('stop')">
+        ⏹ Stop
+      </button>
+      <button class="ctrl-btn loop-btn" id="loopBtn" disabled onclick="action('loop')">
+        🔁 Loop
+      </button>
+    </div>
+  </div>
+
+  <footer>Fegod Music Control</footer>
+
+<script>
+  let guildId = null;
+  let pollTimer = null;
+  let lastLoopMode = 'off';
+
+  // ── Restore from localStorage ──────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem('fegod_guild_id');
+    if (saved) {
+      document.getElementById('guildInput').value = saved;
+      connect();
+    } else {
+      showIdle('Enter your server ID above to connect.');
+    }
+  });
+
+  // ── Connect ────────────────────────────────────────────────────────────────
+  function connect() {
+    const raw = document.getElementById('guildInput').value.trim();
+    if (!raw) return;
+    if (!/^\d+$/.test(raw)) { showError('Guild ID must be a number.'); return; }
+
+    guildId = raw;
+    localStorage.setItem('fegod_guild_id', raw);
+    clearError();
+    if (pollTimer) clearInterval(pollTimer);
+    poll();
+    pollTimer = setInterval(poll, 3000);
+  }
+
+  // ── Poll now-playing ───────────────────────────────────────────────────────
+  async function poll() {
+    if (!guildId) return;
+    try {
+      const res = await fetch(`/api/music/${guildId}/now-playing`);
+      if (!res.ok) { showError(`Server error ${res.status}`); return; }
+      clearError();
+      const data = await res.json();
+      render(data);
+    } catch (e) {
+      showError('Could not reach the bot server.');
+    }
+  }
+
+  // ── Render state ───────────────────────────────────────────────────────────
+  function render(data) {
+    const playing   = data.playing && !data.paused;
+    const paused    = data.playing && data.paused;
+    const idle      = !data.playing;
+    const loopMode  = data.loop_mode; // "off" | "track" | "queue"
+    lastLoopMode    = loopMode;
+
+    // Status badge
+    const badge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+    badge.className = 'badge ' + (playing ? 'badge-playing' : paused ? 'badge-paused' : 'badge-idle');
+    statusText.textContent = playing ? 'Playing' : paused ? 'Paused' : 'Idle';
+
+    // Loop badge
+    const loopBadge = document.getElementById('loopBadge');
+    const loopLabel = loopMode === 'track' ? 'Loop: Track' : loopMode === 'queue' ? 'Loop: Queue' : 'Loop: Off';
+    loopBadge.textContent = loopLabel;
+    loopBadge.className = 'loop-badge' + (loopMode !== 'off' ? ' active' : '');
+
+    // Track info
+    const trackTitle  = document.getElementById('trackTitle');
+    const trackAuthor = document.getElementById('trackAuthor');
+    const idleMsg     = document.getElementById('idleMsg');
+
+    if (data.track) {
+      idleMsg.style.display = 'none';
+      trackTitle.style.display = '';
+      trackAuthor.style.display = '';
+
+      if (data.track.uri) {
+        trackTitle.innerHTML = `<a href="${escHtml(data.track.uri)}" target="_blank" rel="noopener">${escHtml(data.track.title)}</a>`;
+      } else {
+        trackTitle.textContent = data.track.title;
+      }
+      trackAuthor.textContent = data.track.author;
+
+      // Progress
+      const progressWrap = document.getElementById('progressWrap');
+      if (data.track.is_stream) {
+        progressWrap.style.display = 'none';
+      } else {
+        progressWrap.style.display = '';
+        const pct = data.track.length_ms > 0
+          ? Math.min(100, (data.track.position_ms / data.track.length_ms) * 100)
+          : 0;
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('posTime').textContent = data.track.position_fmt;
+        document.getElementById('lenTime').textContent = data.track.length_fmt;
+      }
+    } else {
+      idleMsg.style.display = '';
+      trackTitle.style.display = 'none';
+      trackAuthor.style.display = 'none';
+      document.getElementById('progressWrap').style.display = 'none';
+    }
+
+    // Buttons
+    const hasTrack = !!data.track;
+    setBtn('pauseBtn', hasTrack, paused ? '▶ Resume' : '⏸ Pause', paused ? 'ctrl-btn pause-btn is-paused' : 'ctrl-btn pause-btn');
+    setBtn('skipBtn', hasTrack);
+    setBtn('stopBtn', hasTrack);
+    setBtn('loopBtn', !!data.playing, undefined, loopMode !== 'off' ? 'ctrl-btn loop-btn active' : 'ctrl-btn loop-btn');
+  }
+
+  function setBtn(id, enabled, label, className) {
+    const el = document.getElementById(id);
+    el.disabled = !enabled;
+    if (label !== undefined) el.textContent = label;
+    if (className !== undefined) el.className = className;
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+  async function action(type) {
+    if (!guildId) return;
+    try {
+      const res = await fetch(`/api/music/${guildId}/${type}`, { method: 'POST' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showError(body.error || `Action failed (${res.status})`);
+        return;
+      }
+      clearError();
+      await poll();
+    } catch (e) {
+      showError('Request failed.');
+    }
+  }
+
+  // ── UI helpers ─────────────────────────────────────────────────────────────
+  function showIdle(msg) {
+    const idleMsg = document.getElementById('idleMsg');
+    idleMsg.textContent = msg;
+    idleMsg.style.display = '';
+  }
+
+  function showError(msg) {
+    const bar = document.getElementById('errorBar');
+    bar.textContent = msg;
+    bar.style.display = '';
+  }
+
+  function clearError() {
+    document.getElementById('errorBar').style.display = 'none';
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>

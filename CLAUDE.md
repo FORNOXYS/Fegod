@@ -65,16 +65,22 @@ The binary runs two concurrent tasks via `tokio::select!`:
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /                    →  http::site::home::home
-GET  /redoc               →  utoipa_redoc (OpenAPI UI)
-GET  /health              →  http::api::health::health
-GET  /favicon.ico         →  http::site::logo::favicon
-GET  /assets/logo.png     →  http::site::logo::logo_hv
-GET  /assets/logo-icon.png→  http::site::logo::logo_icon
-GET  /tos                 →  http::site::legal::tos
-GET  /privacy             →  http::site::legal::privacy
-POST /webhook/claude      →  http::webhook::claude_handler::handle_claude_status_webhook
-POST /webhook/github      →  http::webhook::github_handler::handle_github_webhook
+GET  /                         →  http::site::home::home
+GET  /redoc                    →  utoipa_redoc (OpenAPI UI)
+GET  /music                    →  http::site::music::music_control
+GET  /favicon.ico              →  http::site::logo::favicon
+GET  /assets/logo.png          →  http::site::logo::logo_hv
+GET  /assets/logo-icon.png     →  http::site::logo::logo_icon
+GET  /tos                      →  http::site::legal::tos
+GET  /privacy                  →  http::site::legal::privacy
+POST /webhook/claude           →  http::webhook::claude_handler::handle_claude_status_webhook
+POST /webhook/github           →  http::webhook::github_handler::handle_github_webhook
+GET  /api/health               →  http::api::health::health
+GET  /api/music/{guild_id}/now-playing  →  http::api::music::now_playing
+POST /api/music/{guild_id}/pause        →  http::api::music::toggle_pause
+POST /api/music/{guild_id}/skip         →  http::api::music::skip
+POST /api/music/{guild_id}/stop         →  http::api::music::stop
+POST /api/music/{guild_id}/loop         →  http::api::music::cycle_loop
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping

@@ -1,3 +1,3 @@
-pub mod claude_handler;
-pub mod github_handler;
+mod claude;
+mod github;
 pub mod router;

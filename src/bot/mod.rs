@@ -4,6 +4,7 @@ use crate::util::lavalink_events;
 use lavalink_rs::{model::events, prelude::*};
 use poise::serenity_prelude as serenity;
 use songbird::SerenityInit;
+use std::sync::{Arc, OnceLock};
 
 pub struct GithubConfig {
     pub app_id: Option<String>,
@@ -14,6 +15,8 @@ pub struct GithubConfig {
 pub struct LavalinkConfig {
     pub host: Option<String>,
     pub password: Option<String>,
+    /// Shared handle populated once the client connects, used by the HTTP layer.
+    pub handle: Arc<OnceLock<LavalinkClient>>,
 }
 
 pub struct Data {
@@ -122,6 +125,7 @@ pub async fn build_framework(
                         )
                         .await;
 
+                        lavalink.handle.set(client.clone()).ok();
                         Some(client)
                     }
                     _ => None,
