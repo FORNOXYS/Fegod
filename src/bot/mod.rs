@@ -1,6 +1,7 @@
 pub mod commands;
 
 use poise::serenity_prelude as serenity;
+use songbird::SerenityInit;
 
 pub struct Data {
     pub http_client: reqwest::Client,
@@ -105,10 +106,13 @@ pub async fn build_framework(
         })
         .build();
 
-    let mut client =
-        serenity::ClientBuilder::new(bot_token, serenity::GatewayIntents::non_privileged())
-            .framework(framework)
-            .await?;
+    let intents =
+        serenity::GatewayIntents::non_privileged() | serenity::GatewayIntents::GUILD_VOICE_STATES;
+
+    let mut client = serenity::ClientBuilder::new(bot_token, intents)
+        .framework(framework)
+        .register_songbird()
+        .await?;
 
     client.start().await?;
     Ok(())
