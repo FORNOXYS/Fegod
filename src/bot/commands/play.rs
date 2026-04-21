@@ -1,5 +1,5 @@
 use crate::bot::{check_command_channel, Context, Error};
-use songbird::input::YoutubeDl;
+use songbird::input::{Compose, YoutubeDl};
 
 // songbird 0.4 depends on reqwest 0.11; the project uses 0.12 — incompatible Client types.
 use reqwest_v11::Client as SongbirdClient;

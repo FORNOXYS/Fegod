@@ -25,6 +25,9 @@ tracing-subscriber = {version = "0.3", features = ["env-filter"]}
 utoipa = {version = "4", features = ["axum_extras", "chrono"]}
 utoipa-redoc = {version = "4", features = ["axum"]}
 
+[patch.crates-io]
+audiopus_sys = { path = "vendor/audiopus_sys" }
+
 [profile.release]
 codegen-units = 4
 lto = "thin"
