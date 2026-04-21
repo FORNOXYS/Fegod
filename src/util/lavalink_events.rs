@@ -1,3 +1,5 @@
+use crate::bot::commands::music::helpers::LoopMode;
+use crate::bot::commands::music::PlayerData;
 use lavalink_rs::{model::events, prelude::*};
 
 #[lavalink_rs::hook]
@@ -19,7 +21,7 @@ pub async fn track_start(_client: LavalinkClient, _session_id: String, event: &e
 }
 
 #[lavalink_rs::hook]
-pub async fn track_end(_client: LavalinkClient, _session_id: String, event: &events::TrackEnd) {
+pub async fn track_end(client: LavalinkClient, _session_id: String, event: &events::TrackEnd) {
     tracing::debug!(
         "Track ended in guild {} (reason: {:?}): {} - {}",
         event.guild_id,
@@ -27,4 +29,37 @@ pub async fn track_end(_client: LavalinkClient, _session_id: String, event: &eve
         event.track.info.author,
         event.track.info.title,
     );
+
+    // Only re-queue for loop when the track finished naturally.
+    if event.reason != events::TrackEndReason::Finished {
+        return;
+    }
+
+    let Some(player) = client.get_player_context(event.guild_id) else {
+        return;
+    };
+
+    let loop_mode = player
+        .data::<PlayerData>()
+        .ok()
+        .map(|d| *d.loop_mode.lock().unwrap())
+        .unwrap_or(LoopMode::Off);
+
+    match loop_mode {
+        LoopMode::Off => {}
+        LoopMode::Track => {
+            // Re-insert the ended track at the front so it replays.
+            let track: TrackInQueue = event.track.clone().into();
+            if let Err(e) = player.get_queue().push_to_front(track) {
+                tracing::warn!("Loop (track): failed to re-queue track: {e}");
+            }
+        }
+        LoopMode::Queue => {
+            // Move the ended track to the back so the whole playlist cycles.
+            let track: TrackInQueue = event.track.clone().into();
+            if let Err(e) = player.get_queue().append(vec![track].into()) {
+                tracing::warn!("Loop (queue): failed to re-queue track: {e}");
+            }
+        }
+    }
 }
