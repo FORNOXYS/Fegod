@@ -1,14 +1,28 @@
-use crate::bot::{check_issue_channel, Context, Error};
+use crate::bot::{check_issue_channel, Data, Error};
+use poise::Modal;
+
+type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
+
+#[derive(Debug, Modal)]
+#[name = "Feature Request"]
+struct FeatureRequestModal {
+    #[name = "Feature Description"]
+    #[placeholder = "Describe the feature you'd like..."]
+    #[paragraph]
+    #[min_length = 10]
+    request: String,
+}
 
 /// Submit a feature request — filed as a GitHub issue.
 #[poise::command(slash_command, check = "check_issue_channel")]
-pub async fn feature_request(
-    ctx: Context<'_>,
-    #[description = "Describe the feature you'd like"] request: String,
-) -> Result<(), Error> {
-    let author = ctx.author();
+pub async fn feature_request(ctx: ApplicationContext<'_>) -> Result<(), Error> {
+    let Some(modal_data) = poise::execute_modal(ctx, None::<FeatureRequestModal>, None).await?
+    else {
+        return Ok(());
+    };
 
-    let github_url = open_github_issue(ctx, &request, &author.name).await?;
+    let author_name = ctx.author().name.clone();
+    let github_url = open_github_issue(ctx.data(), &modal_data.request, &author_name).await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -29,11 +43,10 @@ pub async fn feature_request(
 }
 
 async fn open_github_issue(
-    ctx: Context<'_>,
+    data: &Data,
     request: &str,
     author_name: &str,
 ) -> Result<Option<String>, Error> {
-    let data = ctx.data();
     let (Some(app_id), Some(private_key), Some(repo)) = (
         &data.github_app_id,
         &data.github_private_key,

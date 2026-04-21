@@ -1,15 +1,38 @@
-use crate::bot::{check_issue_channel, Context, Error};
+use crate::bot::{check_issue_channel, Data, Error};
+use poise::Modal;
+
+type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
+
+#[derive(Debug, Modal)]
+#[name = "Bug Report"]
+struct BugReportModal {
+    #[name = "Description"]
+    #[placeholder = "Describe the bug you encountered..."]
+    #[paragraph]
+    #[min_length = 10]
+    description: String,
+
+    #[name = "Steps to Reproduce (optional)"]
+    #[placeholder = "1. Go to...\n2. Click on...\n3. See error"]
+    #[paragraph]
+    steps: Option<String>,
+}
 
 /// Report a bug — filed as a GitHub issue.
 #[poise::command(slash_command, check = "check_issue_channel")]
-pub async fn bug_report(
-    ctx: Context<'_>,
-    #[description = "Describe the bug you encountered"] description: String,
-    #[description = "Steps to reproduce (optional)"] steps: Option<String>,
-) -> Result<(), Error> {
-    let author = ctx.author();
+pub async fn bug_report(ctx: ApplicationContext<'_>) -> Result<(), Error> {
+    let Some(modal_data) = poise::execute_modal(ctx, None::<BugReportModal>, None).await? else {
+        return Ok(());
+    };
 
-    let github_url = open_github_issue(ctx, &description, steps.as_deref(), &author.name).await?;
+    let author_name = ctx.author().name.clone();
+    let github_url = open_github_issue(
+        ctx.data(),
+        &modal_data.description,
+        modal_data.steps.as_deref(),
+        &author_name,
+    )
+    .await?;
 
     let confirmation = match github_url {
         Some(url) => format!(
@@ -30,12 +53,11 @@ pub async fn bug_report(
 }
 
 async fn open_github_issue(
-    ctx: Context<'_>,
+    data: &Data,
     description: &str,
     steps: Option<&str>,
     author_name: &str,
 ) -> Result<Option<String>, Error> {
-    let data = ctx.data();
     let (Some(app_id), Some(private_key), Some(repo)) = (
         &data.github_app_id,
         &data.github_private_key,
