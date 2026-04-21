@@ -9,7 +9,10 @@ pub use util::github;
 
 use poise::serenity_prelude as serenity;
 use reqwest::Client;
+use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -21,6 +24,8 @@ pub struct AppState {
     pub github_webhook_url: Option<String>,
     /// Secret for verifying X-Hub-Signature-256 from GitHub.
     pub github_webhook_secret: Option<String>,
+    /// Tracks recently-seen X-GitHub-Delivery IDs to drop duplicate deliveries.
+    pub seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 #[tokio::main]
@@ -37,6 +42,7 @@ async fn main() {
         claude_status_webhook_url: cfg.claude_status_webhook_url.clone(),
         github_webhook_url: cfg.github_webhook_url,
         github_webhook_secret: cfg.github_webhook_secret,
+        seen_deliveries: Arc::new(Mutex::new(HashMap::new())),
     };
 
     let app = http::router::build(state).layer(TraceLayer::new_for_http());
