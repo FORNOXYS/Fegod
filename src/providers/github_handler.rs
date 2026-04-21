@@ -89,6 +89,14 @@ pub async fn handle_webhook(
         return StatusCode::OK;
     };
 
+    tracing::info!(
+        "Received GitHub {} event for repo {}",
+        event_type,
+        message.embeds[0].fields[0].value
+    );
+    tracing::debug!("Len of Embed Messages: {}", message.embeds.len());
+    tracing::debug!("Forwarding GitHub {} event to Discord webhook", event_type);
+
     if let Err(e) = crate::discord::send_webhook(&state.client, webhook_url, &message).await {
         tracing::error!("Failed to send GitHub status Discord notification: {}", e);
         return StatusCode::INTERNAL_SERVER_ERROR;
