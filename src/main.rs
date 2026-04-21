@@ -1,7 +1,7 @@
 mod bot;
 mod config;
 mod http;
-mod providers;
+mod types;
 mod util;
 
 pub use util::discord;

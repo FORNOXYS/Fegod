@@ -223,10 +223,9 @@ See the [CLAUDE.md](CLAUDE.md#adding-a-new-slash-command) quick-reference. In sh
 
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In short:
 
-1. `src/providers/<name>.rs` — deserialization types.
-2. `src/providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`.
-3. Register the module in `src/providers/mod.rs`.
-4. In `src/http/router.rs`: merge `providers::<name>_handler::routes()` and add its `ApiDoc` to `api_doc`.
+1. `src/types/<name>.rs` — deserialization types; add `pub mod <name>;` to `src/types/mod.rs`.
+2. `src/http/webhook/<name>_handler.rs` — handler that builds a `WebhookMessage`; add `pub mod <name>_handler;` to `src/http/webhook/mod.rs`.
+3. In `src/http/webhook/router.rs`: add the handler's `routes()` and `ApiDoc` to `routes()` and `api_doc()`.
 
 ---
 

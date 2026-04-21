@@ -2,8 +2,7 @@ use axum::Router;
 use utoipa::OpenApi;
 use utoipa_redoc::{Redoc, Servable};
 
-use crate::http::{health, home, legal, logo};
-use crate::providers;
+use crate::http::{api, site, webhook};
 use crate::AppState;
 
 #[derive(OpenApi)]
@@ -19,21 +18,15 @@ use crate::AppState;
 struct ApiDoc;
 
 pub fn build(state: AppState) -> Router {
-    // Merge sub-docs: each module owns its own OpenApi fragment.
-    // Adding a new provider = add its ApiDoc::openapi() here.
     let mut api_doc = ApiDoc::openapi();
     api_doc.info.version = env!("CARGO_PKG_VERSION").to_string();
-    api_doc.merge(health::ApiDoc::openapi());
-    api_doc.merge(providers::claude_handler::ApiDoc::openapi());
-    api_doc.merge(providers::github_handler::ApiDoc::openapi());
+    api_doc.merge(api::router::api_doc());
+    api_doc.merge(webhook::router::api_doc());
 
     Router::new()
-        .merge(home::routes())
-        .merge(logo::routes())
-        .merge(legal::routes())
-        .merge(health::routes())
+        .merge(site::router::routes())
+        .merge(webhook::router::routes())
+        .merge(api::router::routes())
         .merge(Redoc::with_url("/redoc", api_doc))
-        .merge(providers::claude_handler::routes())
-        .merge(providers::github_handler::routes())
         .with_state(state)
 }

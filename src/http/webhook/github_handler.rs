@@ -5,16 +5,16 @@ use sha2::Sha256;
 use utoipa::OpenApi;
 
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
-use crate::providers::github::{IssuePayload, PrPayload};
+use crate::types::github::{IssuePayload, PrPayload};
 use crate::AppState;
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/webhook/github", post(handle_webhook))
+    Router::new().route("/webhook/github", post(handle_github_webhook))
 }
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(handle_webhook),
+    paths(handle_github_webhook),
     tags((name = "Webhooks", description = "Incoming status-provider webhooks")),
 )]
 pub struct ApiDoc;
@@ -34,7 +34,7 @@ pub struct ApiDoc;
     ),
     tag = "Webhooks"
 )]
-pub async fn handle_webhook(
+pub async fn handle_github_webhook(
     State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
@@ -89,11 +89,7 @@ pub async fn handle_webhook(
         return StatusCode::OK;
     };
 
-    tracing::info!(
-        "Received GitHub {} event for repo {}",
-        event_type,
-        message.embeds[0].fields[0].value
-    );
+    tracing::info!("Received GitHub {} event", event_type);
     tracing::debug!("Len of Embed Messages: {}", message.embeds.len());
     tracing::debug!("Forwarding GitHub {} event to Discord webhook", event_type);
 

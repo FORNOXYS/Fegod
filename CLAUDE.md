@@ -65,16 +65,16 @@ The binary runs two concurrent tasks via `tokio::select!`:
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /                    →  http::home::home
+GET  /                    →  http::site::home::home
 GET  /redoc               →  utoipa_redoc (OpenAPI UI)
-GET  /health              →  http::health::health
-GET  /favicon.ico         →  http::logo::favicon
-GET  /assets/logo.png     →  http::logo::logo_hv
-GET  /assets/logo-icon.png→  http::logo::logo_icon
-GET  /tos                 →  http::legal::tos
-GET  /privacy             →  http::legal::privacy
-POST /webhook/claude      →  providers::claude_handler::claude_status_webhook
-POST /webhook/github      →  providers::github_handler::handle_webhook
+GET  /health              →  http::api::health::health
+GET  /favicon.ico         →  http::site::logo::favicon
+GET  /assets/logo.png     →  http::site::logo::logo_hv
+GET  /assets/logo-icon.png→  http::site::logo::logo_icon
+GET  /tos                 →  http::site::legal::tos
+GET  /privacy             →  http::site::legal::privacy
+POST /webhook/claude      →  http::webhook::claude_handler::handle_claude_status_webhook
+POST /webhook/github      →  http::webhook::github_handler::handle_github_webhook
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
@@ -107,19 +107,27 @@ src/
       test_status.rs        — /test-status — sends a test investigating embed
       test_resolved.rs      — /test-resolved — sends a test resolved embed
       play.rs               — /play + /stop — voice channel audio playback
+  types/
+    claude.rs               — Atlassian Statuspage deserialization types
+    github.rs               — GitHub webhook payload types (PullRequest, Issue)
   http/
     mod.rs
-    router.rs               — merges all routes and OpenAPI fragments
-    health.rs               — GET /health (JSON)
-    home.rs                 — GET /
-    logo.rs                 — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
-    legal.rs                — GET /tos, /privacy (embedded HTML)
-  providers/
-    mod.rs
-    claude.rs               — Atlassian Statuspage deserialization types
-    claude_handler.rs       — dispatches incident/component, builds WebhookMessage
-    github.rs               — GitHub webhook payload types (PullRequest, Issue)
-    github_handler.rs       — verifies signature, dispatches PR/issue, builds WebhookMessage
+    router.rs               — top-level assembler: merges api, site, and webhook routers
+    api/
+      mod.rs
+      router.rs             — merges API routes and OpenAPI fragments
+      health.rs             — GET /health (JSON)
+    site/
+      mod.rs
+      router.rs             — merges static site routes
+      home.rs               — GET /
+      logo.rs               — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
+      legal.rs              — GET /tos, /privacy (embedded HTML)
+    webhook/
+      mod.rs
+      router.rs             — merges webhook routes and OpenAPI fragments
+      claude_handler.rs     — dispatches incident/component, builds WebhookMessage
+      github_handler.rs     — verifies signature, dispatches PR/issue, builds WebhookMessage
   assets/
     home.html               — home page template (embedded via include_str!)
     tos.html                — terms of service page (embedded via include_str!)
@@ -136,10 +144,9 @@ src/
 
 **Adding a new status provider** (see [CONTRIBUTING.md §New status provider](CONTRIBUTING.md#new-status-provider)):
 
-1. Add `providers/<name>.rs` — deserialization types
-2. Add `providers/<name>_handler.rs` — `handle_webhook` that builds a `WebhookMessage`
-3. Register the module in `providers/mod.rs`
-4. In `http/router.rs`: merge `providers::<name>_handler::routes()` and add its `ApiDoc` to `api_doc`
+1. Add `types/<name>.rs` — deserialization types; register in `types/mod.rs`
+2. Add `http/webhook/<name>_handler.rs` — handler that builds a `WebhookMessage`; register in `http/webhook/mod.rs`
+3. Add the handler's `routes()` and `ApiDoc` to `http/webhook/router.rs`
 
 **Two Atlassian event types handled:**
 

@@ -3,19 +3,18 @@ use chrono::Utc;
 use tracing::{error, info};
 use utoipa::OpenApi;
 
-use crate::providers::claude::{
+use crate::types::claude::{
     Component, ComponentUpdate, Incident, IncidentUpdate, Meta, Page, WebhookPayload,
 };
 use crate::AppState;
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/webhook/claude", post(claude_status_webhook))
-    // Add new Claude routes here if needed
+    Router::new().route("/webhook/claude", post(handle_claude_status_webhook))
 }
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(claude_status_webhook),
+    paths(handle_claude_status_webhook),
     components(schemas(
         WebhookPayload, Meta, Page,
         Incident, IncidentUpdate,
@@ -40,7 +39,7 @@ use crate::discord::{
     ),
     tag = "Webhooks"
 )]
-pub async fn claude_status_webhook(
+pub async fn handle_claude_status_webhook(
     State(state): State<AppState>,
     Json(payload): Json<WebhookPayload>,
 ) -> StatusCode {

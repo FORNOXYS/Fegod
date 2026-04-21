@@ -8,9 +8,9 @@ pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
 }
 
 pub async fn tos() -> Html<&'static str> {
-    Html(include_str!("../assets/tos.html"))
+    Html(include_str!("../../assets/tos.html"))
 }
 
 pub async fn privacy() -> Html<&'static str> {
-    Html(include_str!("../assets/privacy.html"))
+    Html(include_str!("../../assets/privacy.html"))
 }
