@@ -68,6 +68,10 @@ async fn main() {
                 private_key: cfg.github_private_key,
                 repo: cfg.github_repo,
             },
+            bot::LavalinkConfig {
+                host: cfg.lavalink_host,
+                password: cfg.lavalink_password,
+            },
         )
         .await
         {

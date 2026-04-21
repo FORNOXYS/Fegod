@@ -1,5 +1,7 @@
 pub mod commands;
 
+use crate::util::lavalink_events;
+use lavalink_rs::{model::events, prelude::*};
 use poise::serenity_prelude as serenity;
 use songbird::SerenityInit;
 
@@ -7,6 +9,11 @@ pub struct GithubConfig {
     pub app_id: Option<String>,
     pub private_key: Option<String>,
     pub repo: Option<String>,
+}
+
+pub struct LavalinkConfig {
+    pub host: Option<String>,
+    pub password: Option<String>,
 }
 
 pub struct Data {
@@ -21,6 +28,8 @@ pub struct Data {
     pub github_private_key: Option<String>,
     /// GitHub repo in "owner/repo" format.
     pub github_repo: Option<String>,
+    /// Lavalink client, present when LAVALINK_HOST and LAVALINK_PASSWORD are set.
+    pub lavalink: Option<LavalinkClient>,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -61,6 +70,7 @@ pub async fn build_framework(
     bot_token: String,
     channel_id: Option<serenity::ChannelId>,
     github: GithubConfig,
+    lavalink: LavalinkConfig,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -72,6 +82,51 @@ pub async fn build_framework(
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
                 tracing::info!("Slash commands registered globally");
+
+                let lavalink = match (lavalink.host, lavalink.password) {
+                    (Some(host), Some(password)) => {
+                        let lavalink_events = events::Events {
+                            ready: Some(lavalink_events::ready_event),
+                            track_start: Some(lavalink_events::track_start),
+                            track_end: Some(lavalink_events::track_end),
+                            ..Default::default()
+                        };
+
+                        // Detect SSL from scheme prefix: https:// or wss://
+                        let (is_ssl, hostname) = if let Some(h) = host
+                            .strip_prefix("https://")
+                            .or_else(|| host.strip_prefix("wss://"))
+                        {
+                            (true, h.to_string())
+                        } else {
+                            let h = host
+                                .strip_prefix("http://")
+                                .or_else(|| host.strip_prefix("ws://"))
+                                .unwrap_or(&host);
+                            (false, h.to_string())
+                        };
+
+                        let node = NodeBuilder {
+                            hostname,
+                            is_ssl,
+                            events: events::Events::default(),
+                            password,
+                            user_id: ctx.cache.current_user().id.into(),
+                            session_id: None,
+                        };
+
+                        let client = LavalinkClient::new(
+                            lavalink_events,
+                            vec![node],
+                            NodeDistributionStrategy::round_robin(),
+                        )
+                        .await;
+
+                        Some(client)
+                    }
+                    _ => None,
+                };
+
                 Ok(Data {
                     http_client,
                     claude_status_webhook_url,
@@ -80,6 +135,7 @@ pub async fn build_framework(
                     github_app_id: github.app_id,
                     github_private_key: github.private_key,
                     github_repo: github.repo,
+                    lavalink,
                 })
             })
         })

@@ -11,6 +11,10 @@ pub struct Config {
     pub github_webhook_url: Option<String>,
     /// Secret used to verify X-Hub-Signature-256 from GitHub.
     pub github_webhook_secret: Option<String>,
+    /// Lavalink server address in `host:port` format.
+    pub lavalink_host: Option<String>,
+    /// Lavalink server password.
+    pub lavalink_password: Option<String>,
 }
 
 impl Config {
@@ -28,6 +32,8 @@ impl Config {
         let github_repo = optional("GITHUB_REPO");
         let github_webhook_url = optional("DISCORD_GITHUB_WEBHOOK_URL");
         let github_webhook_secret = optional("GITHUB_WEBHOOK_SECRET");
+        let lavalink_host = optional("LAVALINK_HOST");
+        let lavalink_password = optional("LAVALINK_PASSWORD");
 
         Self {
             claude_status_webhook_url,
@@ -40,6 +46,8 @@ impl Config {
             github_repo,
             github_webhook_url,
             github_webhook_secret,
+            lavalink_host,
+            lavalink_password,
         }
     }
 
@@ -69,6 +77,11 @@ impl Config {
                 }
             ),
             None => tracing::info!("GitHub status channel: disabled"),
+        }
+
+        match &self.lavalink_host {
+            Some(host) => tracing::info!("Lavalink             : {}", host),
+            None => tracing::info!("Lavalink             : disabled"),
         }
     }
 }
