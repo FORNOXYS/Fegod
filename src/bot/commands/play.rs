@@ -1,8 +1,6 @@
 use crate::bot::{check_channel, Context, Error};
+use reqwest::Client as SongbirdClient;
 use songbird::input::{Compose, YoutubeDl};
-
-// songbird 0.4 depends on reqwest 0.11; the project uses 0.12 — incompatible Client types.
-use reqwest_v11::Client as SongbirdClient;
 
 /// Play a song in your current voice channel (song name or YouTube URL).
 #[poise::command(slash_command, guild_only, check = "check_channel")]
