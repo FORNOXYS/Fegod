@@ -1,12 +1,12 @@
 use chrono::Utc;
 
-use crate::bot::{check_command_channel, Context, Error};
+use crate::bot::{check_channel, Context, Error};
 use crate::discord::{
     send_webhook, Embed, EmbedField, EmbedFooter, WebhookMessage, COLOR_RESOLVED,
 };
 
 /// Send a test Claude resolved incident embed to the configured webhook channel.
-#[poise::command(slash_command, check = "check_command_channel")]
+#[poise::command(slash_command, check = "check_channel")]
 pub async fn test_resolved(ctx: Context<'_>) -> Result<(), Error> {
     let now = Utc::now().to_rfc3339();
 
