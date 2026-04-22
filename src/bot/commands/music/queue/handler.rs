@@ -1,4 +1,4 @@
-use super::helpers::{format_ms, lavalink_guard, player_guard};
+use super::super::helpers::{format_ms, lavalink_guard, player_guard};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::player_context::TrackInQueue;
 use poise::serenity_prelude as serenity;

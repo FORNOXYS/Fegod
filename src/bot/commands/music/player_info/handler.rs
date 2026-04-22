@@ -1,5 +1,5 @@
-use super::controls::get_loop_mode;
-use super::helpers::{
+use super::super::controls::get_loop_mode;
+use super::super::helpers::{
     format_ms, lavalink_guard, player_guard, progress_bar, shuffle_vec, LoopMode, PlayerData,
 };
 use crate::bot::{check_channel, Context, Error};

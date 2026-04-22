@@ -1,32 +1,7 @@
+use super::dto::{BugModal, FeatureModal};
 use crate::bot::{check_channel, Data, Error};
-use poise::Modal;
 
 type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
-
-#[derive(Debug, Modal)]
-#[name = "Bug Report"]
-struct BugModal {
-    #[name = "Description"]
-    #[placeholder = "Describe the bug you encountered..."]
-    #[paragraph]
-    #[min_length = 10]
-    description: String,
-
-    #[name = "Steps to Reproduce (optional)"]
-    #[placeholder = "1. Go to...\n2. Click on...\n3. See error"]
-    #[paragraph]
-    steps: Option<String>,
-}
-
-#[derive(Debug, Modal)]
-#[name = "Feature Request"]
-struct FeatureModal {
-    #[name = "Feature Description"]
-    #[placeholder = "Describe the feature you'd like..."]
-    #[paragraph]
-    #[min_length = 10]
-    request: String,
-}
 
 /// Submit a bug report or feature request — filed as a GitHub issue.
 #[poise::command(slash_command, subcommands("bug", "feature"), check = "check_channel")]
@@ -122,8 +97,6 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Creates a GitHub issue via the configured GitHub App, returning the issue URL.
-/// Returns `None` if GitHub App credentials are not configured.
 async fn create_github_issue(
     data: &Data,
     title: &str,

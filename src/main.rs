@@ -63,7 +63,6 @@ async fn main() {
     let bot_task = tokio::spawn(async move {
         if let Err(e) = bot::build_framework(
             http_client,
-            cfg.claude_status_webhook_url,
             cfg.public_url,
             cfg.bot_token,
             cfg.channel_id.map(serenity::ChannelId::new),

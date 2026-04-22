@@ -1,4 +1,4 @@
-use super::helpers::{lavalink_guard, player_guard};
+use super::super::helpers::{lavalink_guard, player_guard};
 use crate::bot::{check_channel, Context, Error};
 
 /// Stop playback and disconnect the bot from its voice channel.
