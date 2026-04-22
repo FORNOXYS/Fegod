@@ -32,6 +32,8 @@ pub struct Data {
     pub(crate) github_repo: Option<String>,
     /// Lavalink client, present when LAVALINK_HOST and LAVALINK_PASSWORD are set.
     pub(crate) lavalink: Option<LavalinkClient>,
+    /// Anthropic API key for AI-generated issue titles in /report.
+    pub(crate) anthropic_api_key: Option<String>,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -72,6 +74,7 @@ pub async fn build_framework(
     channel_id: Option<serenity::ChannelId>,
     github: GithubConfig,
     lavalink: LavalinkConfig,
+    anthropic_api_key: Option<String>,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -137,6 +140,7 @@ pub async fn build_framework(
                     github_private_key: github.private_key,
                     github_repo: github.repo,
                     lavalink,
+                    anthropic_api_key,
                 })
             })
         })

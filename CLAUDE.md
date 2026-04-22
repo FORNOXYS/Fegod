@@ -57,6 +57,7 @@ Copy `.env.example` to `.env` before running:
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
+| `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
 | `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture

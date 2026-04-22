@@ -1,5 +1,6 @@
 use super::dto::{BugModal, FeatureModal};
 use crate::bot::{check_channel, Data, Error};
+use crate::anthropic;
 
 type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
@@ -21,10 +22,7 @@ async fn bug(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     };
 
     let author_name = ctx.author().name.clone();
-    let title = format!(
-        "Bug: {}",
-        modal_data.description.chars().take(80).collect::<String>()
-    );
+    let title = ai_title(ctx.data(), "bug report", &modal_data.description, "Bug").await;
     let body = match modal_data.steps.as_deref() {
         Some(s) => format!(
             "**Reported by:** {}\n\n**Description:**\n{}\n\n**Steps to reproduce:**\n{}",
@@ -68,10 +66,7 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     };
 
     let author_name = ctx.author().name.clone();
-    let title = format!(
-        "Feature: {}",
-        modal_data.request.chars().take(80).collect::<String>()
-    );
+    let title = ai_title(ctx.data(), "feature request", &modal_data.request, "Feature").await;
     let body = format!(
         "**Requested by:** {}\n\n**Description:**\n{}",
         author_name, modal_data.request
@@ -95,6 +90,20 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     .await?;
 
     Ok(())
+}
+
+/// Generate a title using Claude when an API key is configured; falls back to truncation.
+async fn ai_title(data: &Data, kind: &str, description: &str, prefix: &str) -> String {
+    if let Some(api_key) = &data.anthropic_api_key {
+        match anthropic::generate_title(&data.http_client, api_key, kind, description).await {
+            Ok(title) => return format!("{prefix}: {title}"),
+            Err(e) => tracing::warn!("AI title generation failed, falling back: {}", e),
+        }
+    }
+    format!(
+        "{prefix}: {}",
+        description.chars().take(80).collect::<String>()
+    )
 }
 
 async fn create_github_issue(
