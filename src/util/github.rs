@@ -39,6 +39,7 @@ pub async fn create_issue(
             "title": title,
             "body": body,
             "labels": labels,
+            "assignees": ["WytheHuang"],
         }))
         .send()
         .await?;
