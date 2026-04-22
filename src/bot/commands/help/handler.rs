@@ -54,6 +54,7 @@ pub async fn help(ctx: Context<'_>) -> Result<(), Error> {
 `queue-move <from> <to>` · Move a track to a different position",
                         false,
                     )
+                    .field("/version", "Show the current bot version.", false)
                     .field("/help", "Show this command reference.", false),
             )
             .ephemeral(true),
