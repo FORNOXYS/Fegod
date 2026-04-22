@@ -1,4 +1,4 @@
-use super::helpers::{lavalink_guard, player_guard, shuffle_vec, LoopMode, PlayerData};
+use super::super::helpers::{lavalink_guard, player_guard, shuffle_vec, LoopMode, PlayerData};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::player_context::PlayerContext;
 

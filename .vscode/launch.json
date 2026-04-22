@@ -5,21 +5,12 @@
          "type": "lldb",
          "request": "launch",
          "name": "Debug fegod-discord-bot (CodeLLDB)",
-         "cargo": {
-            "args": [
-               "run",
-               "--bin=fegod-discord-bot",
-               "--package=fegod-discord-bot"
-            ],
-            "filter": {
-               "name": "fegod-discord-bot",
-               "kind": "bin"
-            }
-         },
+         "program": "${workspaceFolder}/target/debug/fegod-discord-bot",
          "args": [],
          "cwd": "${workspaceFolder}",
          "envFile": "${workspaceFolder}/.env",
-         "terminal": "integrated"
+         "terminal": "integrated",
+         "preLaunchTask": "cargo build (debug)"
       }
    ]
 }

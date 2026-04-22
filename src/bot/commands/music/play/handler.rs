@@ -1,4 +1,4 @@
-use super::helpers::{join_voice, lavalink_guard};
+use super::super::helpers::{join_voice, lavalink_guard};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::prelude::*;
 

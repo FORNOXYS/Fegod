@@ -21,7 +21,6 @@ pub(crate) struct LavalinkConfig {
 
 pub struct Data {
     pub(crate) http_client: reqwest::Client,
-    pub(crate) claude_status_webhook_url: String,
     pub(crate) public_url: String,
     /// If set, all commands are restricted to this channel.
     pub(crate) channel_id: Option<serenity::ChannelId>,
@@ -68,7 +67,6 @@ fn on_error(error: poise::FrameworkError<'_, Data, Error>) -> poise::BoxFuture<'
 
 pub async fn build_framework(
     http_client: reqwest::Client,
-    claude_status_webhook_url: String,
     public_url: String,
     bot_token: String,
     channel_id: Option<serenity::ChannelId>,
@@ -133,7 +131,6 @@ pub async fn build_framework(
 
                 Ok(Data {
                     http_client,
-                    claude_status_webhook_url,
                     public_url,
                     channel_id,
                     github_app_id: github.app_id,

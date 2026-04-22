@@ -1,0 +1,69 @@
+{
+   "version": "2.0.0",
+   "tasks": [
+      {
+         "label": "cargo build (debug)",
+         "type": "shell",
+         "command": "cargo build --bin fegod-discord-bot",
+         "options": {
+            "shell": {
+               "executable": "/bin/zsh",
+               "args": [
+                  "-l",
+                  "-c"
+               ]
+            }
+         },
+         "windows": {
+            "options": {
+               "shell": {
+                  "executable": "cmd.exe",
+                  "args": [
+                     "/C"
+                  ]
+               }
+            }
+         },
+         "problemMatcher": [
+            "$rustc"
+         ],
+         "group": {
+            "kind": "build",
+            "isDefault": true
+         }
+      },
+      {
+         "label": "cargo run",
+         "type": "shell",
+         "command": "cargo run",
+         "options": {
+            "shell": {
+               "executable": "/bin/zsh",
+               "args": [
+                  "-l",
+                  "-c"
+               ]
+            }
+         },
+         "windows": {
+            "options": {
+               "shell": {
+                  "executable": "cmd.exe",
+                  "args": [
+                     "/C"
+                  ]
+               }
+            }
+         },
+         "problemMatcher": [
+            "$rustc"
+         ],
+         "group": "test",
+         "isBackground": true,
+         "presentation": {
+            "reveal": "always",
+            "panel": "dedicated"
+         }
+      }
+   ]
+}
