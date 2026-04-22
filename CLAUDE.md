@@ -68,7 +68,7 @@ The binary runs two concurrent tasks via `tokio::select!`:
 
 ```
 GET  /                                  →  http::site::home
-GET  /redoc                             →  utoipa_redoc (OpenAPI UI)
+GET  /api/redoc                          →  utoipa_redoc (OpenAPI UI)
 GET  /music                             →  http::site::music
 GET  /favicon.ico                       →  http::site::logo::favicon
 GET  /assets/logo.png                   →  http::site::logo::logo_hv

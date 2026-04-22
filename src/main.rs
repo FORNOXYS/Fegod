@@ -53,7 +53,7 @@ async fn main() {
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
 
     tracing::info!("HTTP server listening on http://{}", addr);
-    tracing::info!("ReDoc UI available at http://{}/redoc", addr);
+    tracing::info!("ReDoc UI available at http://{}/api/redoc", addr);
 
     let http_task = tokio::spawn(async move {
         let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
@@ -63,7 +63,6 @@ async fn main() {
     let bot_task = tokio::spawn(async move {
         if let Err(e) = bot::build_framework(
             http_client,
-            cfg.claude_status_webhook_url,
             cfg.public_url,
             cfg.bot_token,
             cfg.channel_id.map(serenity::ChannelId::new),
@@ -96,6 +95,6 @@ fn init_tracing() {
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "fegod_discord_bot=info,tower_http=debug".into()),
         )
-        .with(tracing_subscriber::fmt::layer())
+        .with(tracing_subscriber::fmt::layer().with_ansi(false))
         .init();
 }

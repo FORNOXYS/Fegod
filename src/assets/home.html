@@ -1,102 +1,395 @@
 <!DOCTYPE html>
 <html lang="en">
-   <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Fegod Discord Bot</title>
-      <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
-      <style>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fegod Discord Bot</title>
+  <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=JetBrains+Mono:wght@500&display=swap');
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0d1117;
+      --surface:      #161b22;
+      --elevated:     #252d38;
+      --border:       #21262d;
+      --border-hi:    #30363d;
+      --accent:       #f0883e;
+      --accent-glow:  rgba(240,136,62,0.18);
+      --accent-dim:   rgba(240,136,62,0.10);
+      --blue:         #58a6ff;
+      --text-1:       #f0f6fc;
+      --text-2:       #8b949e;
+      --text-3:       #7d8590;
+    }
 
     body {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #0d1117;
-      color: #e6edf3;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 50% at 50% -10%, rgba(240,136,62,0.07) 0%, transparent 70%),
+        radial-gradient(circle at 1px 1px, #1e242c 1px, transparent 0);
+      background-size: 100% 100%, 28px 28px;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--text-1);
+      padding: 2rem 1rem;
     }
 
+    /* ── Card ── */
     .card {
+      width: 100%;
+      max-width: 580px;
+      animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-cap {
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--accent) 40%, var(--accent) 60%, transparent 100%);
+      border-radius: 2px 2px 0 0;
+      box-shadow: 0 0 18px 2px var(--accent-glow);
+    }
+
+    .card-body {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      padding: 2.5rem 2.5rem 2rem;
+    }
+
+    /* ── Header (centered) ── */
+    .header {
       text-align: center;
-      padding: 3rem 4rem;
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      max-width: 480px;
-      width: 90%;
+      margin-bottom: 2rem;
+    }
+
+    .logo {
+      width: 140px;
+      margin-bottom: 1.4rem;
+      filter: drop-shadow(0 0 28px rgba(240,136,62,0.12));
     }
 
     h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      margin-bottom: 0.75rem;
-      color: #f0f6fc;
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--text-1);
+      letter-spacing: -0.025em;
+      line-height: 1.1;
     }
 
-    p {
-      font-size: 0.95rem;
-      line-height: 1.6;
-      color: #8b949e;
-      margin-bottom: 2rem;
+    .version-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin-top: 0.55rem;
+      margin-bottom: 1rem;
+      padding: 0.2rem 0.6rem 0.2rem 0.5rem;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      border: 1px solid rgba(240,136,62,0.22);
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+    }
+
+    .badge-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .tagline {
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: var(--text-2);
+    }
+
+    /* ── Feature grid ── */
+    .features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 1.75rem;
+    }
+
+    .feature {
+      background: var(--elevated);
+      border: 1px solid var(--border-hi);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      text-align: left;
+    }
+
+    .feature-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .feature-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px; height: 28px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(240,136,62,0.2);
+      border-radius: 7px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .feature-title {
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-1);
+      letter-spacing: -0.01em;
+    }
+
+    .feature-desc {
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: var(--text-1);
+      margin-bottom: 0.6rem;
+    }
+
+    /* command / tag pills */
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      color: var(--text-2);
+      background: var(--border);
+      border: 1px solid var(--border-hi);
+      border-radius: 4px;
+      padding: 0.15rem 0.45rem;
+      letter-spacing: 0.02em;
+    }
+
+    .tag.more {
+      color: var(--accent);
+      background: var(--accent-dim);
+      border-color: rgba(240,136,62,0.2);
+    }
+
+    /* ── CTA buttons ── */
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.75rem;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.65rem 1.5rem;
-      background: #238636;
-      color: #fff;
-      font-size: 0.9rem;
-      font-weight: 600;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.65rem 1.25rem;
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 0.83rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
       text-decoration: none;
-      border-radius: 6px;
-      transition: background 0.15s;
+      border-radius: 8px;
+      transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+      flex: 1;
     }
 
-    .btn:hover { background: #2ea043; }
+    .btn-primary {
+      background: var(--accent);
+      color: #0a0c0f;
+    }
+    .btn-primary:hover {
+      background: #f79a55;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(240,136,62,0.25);
+    }
 
+    .btn-secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid rgba(240,136,62,0.35);
+    }
+    .btn-secondary:hover {
+      background: var(--accent-dim);
+      transform: translateY(-2px);
+      border-color: rgba(240,136,62,0.6);
+    }
+
+    .btn:active { transform: translateY(0); }
+
+    /* ── Divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin-bottom: 1.4rem;
+    }
+
+    /* ── Footer ── */
     .footer {
-      margin-top: 2rem;
-      font-size: 0.8rem;
-      color: #484f58;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.45rem;
+      font-size: 0.74rem;
+      color: var(--text-3);
     }
 
-    .footer a { color: #58a6ff; text-decoration: none; }
-    .footer a:hover { text-decoration: underline; }
+    .footer a { color: var(--text-3); text-decoration: none; transition: color 0.15s; }
+    .footer a:hover { color: var(--blue); }
+    .footer .sep { color: var(--border-hi); user-select: none; }
 
-    .logo { width: 180px; margin-bottom: 1.75rem; }
+    @media (max-width: 480px) {
+      .features { grid-template-columns: 1fr; }
+      .card-body { padding: 2rem 1.5rem 1.75rem; }
+      .actions { flex-direction: column; }
+    }
   </style>
-   </head>
-   <body>
-      <div class="card">
+</head>
+<body>
+  <div class="card">
+    <div class="card-cap"></div>
+    <div class="card-body">
 
-         <img class="logo" src="/assets/logo.png" alt="FORNOXYS" />
-         <h1>Fegod Discord Bot</h1>
-         <p>
-            A Discord bot and webhook gateway.<br>
-            See the API docs for available endpoints.
-         </p>
-         <a class="btn" href="/redoc">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-               <path
-                  d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528a.75.75 0 0 1-1.21.59L8 9.982l-4.79 3.636A.75.75 0 0 1 2 13.028V2.5z" />
-            </svg>
-            API Documentation
-         </a>
-         <div class="footer">
-            <a href="https://github.com/FORNOXYS/Fegod-Discord-bot"
-               target="_blank"
-               rel="noopener">GitHub</a>
-            &nbsp;·&nbsp;
-            <a href="/health">Health</a>
-            &nbsp;·&nbsp;
-            <a href="/tos">Terms</a>
-            &nbsp;·&nbsp;
-            <a href="/privacy">Privacy</a>
-         </div>
+      <!-- Header -->
+      <div class="header">
+        <img class="logo" src="/assets/logo.png" alt="FORNOXYS" />
+        <h1>Fegod Discord Bot</h1>
+        <div class="version-badge">
+          <span class="badge-dot"></span>
+          v{{VERSION}}
+        </div>
+        <p class="tagline">
+          A Discord bot and webhook gateway for FORNOXYS —<br>
+          slash commands, status alerts, music, and a REST API.
+        </p>
       </div>
-   </body>
+
+      <!-- Feature grid -->
+      <div class="features">
+
+        <div class="feature">
+          <div class="feature-header">
+            <span class="feature-icon">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.75.75 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.5h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1 0-1.5Z"/>
+              </svg>
+            </span>
+            <span class="feature-title">Slash Commands</span>
+          </div>
+          <p class="feature-desc">8 commands for help, reporting, status testing, and full music playback control.</p>
+          <div class="tags">
+            <span class="tag">/music</span>
+            <span class="tag">/report</span>
+            <span class="tag">/ping</span>
+            <span class="tag">/help</span>
+            <span class="tag more">+4 more</span>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="feature-header">
+            <span class="feature-icon">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M1.5 2.75a.25.25 0 0 1 .25-.25h8.5a.25.25 0 0 1 .25.25v5.5a.25.25 0 0 1-.25.25h-3.5a.75.75 0 0 0-.53.22L3.5 11.44V9.25a.75.75 0 0 0-.75-.75h-1a.25.25 0 0 1-.25-.25Zm.25-1.75A1.75 1.75 0 0 0 0 2.75v5.5C0 9.216.784 10 1.75 10H2v1.543a1.457 1.457 0 0 0 2.487 1.03L7.061 10h3.189A1.75 1.75 0 0 0 12 8.25v-5.5A1.75 1.75 0 0 0 10.25 1ZM15 5.993a.75.75 0 0 0-.75.75v4.007a.25.25 0 0 1-.25.25h-1.25a.75.75 0 0 0-.53.22l-2.72 2.72V12.5a.75.75 0 0 0-.75-.75H7.5a.75.75 0 0 0 0 1.5h.5v1.543a1.457 1.457 0 0 0 2.487 1.03L13.061 13H14.25A1.75 1.75 0 0 0 16 11.25v-4.5a.75.75 0 0 0-.75-.757Z"/>
+              </svg>
+            </span>
+            <span class="feature-title">Webhook Gateway</span>
+          </div>
+          <p class="feature-desc">Receives and forwards status events from external providers to Discord channels.</p>
+          <div class="tags">
+            <span class="tag">Claude AI status</span>
+            <span class="tag">GitHub PRs</span>
+            <span class="tag">Issues</span>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="feature-header">
+            <span class="feature-icon">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm1.5 0a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm6.25-3.75a.75.75 0 0 1 .75.75v2.69l1.78 1.78a.75.75 0 0 1-1.06 1.06L7.22 8.53a.75.75 0 0 1-.22-.53V5a.75.75 0 0 1 .75-.75Z"/>
+              </svg>
+            </span>
+            <span class="feature-title">Music Player</span>
+          </div>
+          <p class="feature-desc">Lavalink v4 powered player with queue, loop modes, shuffle, and seek.</p>
+          <div class="tags">
+            <span class="tag">Queue mgmt</span>
+            <span class="tag">Loop / Shuffle</span>
+            <span class="tag">Web UI</span>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="feature-header">
+            <span class="feature-icon">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8.878.392a1.75 1.75 0 0 0-1.756 0l-5.25 3.045A1.75 1.75 0 0 0 1 4.951v6.098c0 .624.332 1.2.872 1.514l5.25 3.045a1.75 1.75 0 0 0 1.756 0l5.25-3.045c.54-.313.872-.89.872-1.514V4.951a1.75 1.75 0 0 0-.872-1.514ZM7.875 1.69a.25.25 0 0 1 .25 0l4.63 2.685L8 7.133 3.245 4.375ZM2.5 5.677l4.75 2.756v5.516l-4.625-2.683a.25.25 0 0 1-.125-.22V5.677Zm6.25 8.272V8.433l4.75-2.756v5.369a.25.25 0 0 1-.125.22Z"/>
+              </svg>
+            </span>
+            <span class="feature-title">REST API</span>
+          </div>
+          <p class="feature-desc">HTTP endpoints for health monitoring and remote music control, with OpenAPI docs.</p>
+          <div class="tags">
+            <span class="tag">Health check</span>
+            <span class="tag">Music control</span>
+            <span class="tag">OpenAPI</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CTAs -->
+      <div class="actions">
+        <a class="btn btn-primary" href="/api/redoc">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528a.75.75 0 0 1-1.21.59L8 9.982l-4.79 3.636A.75.75 0 0 1 2 13.028V2.5z"/>
+          </svg>
+          API Documentation
+        </a>
+        <a class="btn btn-secondary" href="/music">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"/>
+          </svg>
+          Music Control
+        </a>
+      </div>
+
+      <hr class="divider" />
+
+      <nav class="footer" aria-label="Footer links">
+        <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/api/health">Health</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/tos">Terms</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/privacy">Privacy</a>
+      </nav>
+
+    </div>
+  </div>
+</body>
 </html>

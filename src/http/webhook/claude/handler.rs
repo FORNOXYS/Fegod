@@ -26,6 +26,11 @@ pub(super) async fn handle_claude_status_webhook(
     Json(payload): Json<WebhookPayload>,
 ) -> StatusCode {
     info!("Received status.claude.ai webhook");
+    tracing::debug!(
+        "Payload: incident={} component={}",
+        payload.incident.is_some(),
+        payload.component.is_some()
+    );
 
     let now = Utc::now().to_rfc3339();
 

@@ -3,27 +3,15 @@ mod help;
 pub(crate) mod music;
 mod ping;
 mod report;
-mod test_resolved;
-mod test_status;
-
-pub use api_docs::api_docs;
-pub use help::help;
-pub use music::music;
-pub use ping::ping;
-pub use report::report;
-pub use test_resolved::test_resolved;
-pub use test_status::test_status;
 
 use crate::bot::{Data, Error};
 
 pub fn all() -> Vec<poise::Command<Data, Error>> {
     vec![
-        help(),
-        ping(),
-        api_docs(),
-        report(),
-        test_status(),
-        test_resolved(),
-        music(),
+        help::help(),
+        ping::ping(),
+        api_docs::api_docs(),
+        report::report(),
+        music::music(),
     ]
 }

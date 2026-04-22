@@ -1,4 +1,4 @@
-use super::helpers::{lavalink_guard, player_guard, shuffle_vec, LoopMode, PlayerData};
+use super::super::helpers::{lavalink_guard, player_guard, shuffle_vec, LoopMode, PlayerData};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::player_context::PlayerContext;
 
@@ -7,6 +7,10 @@ use lavalink_rs::player_context::PlayerContext;
 pub async fn pause(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music pause command from user {}",
+        ctx.author().name
+    );
 
     let current = player.get_player().await?;
     if current.track.is_none() {
@@ -38,6 +42,10 @@ pub async fn pause(ctx: Context<'_>) -> Result<(), Error> {
 pub async fn resume(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music resume command from user {}",
+        ctx.author().name
+    );
 
     let current = player.get_player().await?;
     if !current.paused {
@@ -68,6 +76,11 @@ pub async fn skip(
     let (_guild_id, player) = player_guard!(ctx, lava_client);
 
     let amount = amount.unwrap_or(1) as usize;
+    tracing::debug!(
+        "Received /music skip command from user {} (amount={})",
+        ctx.author().name,
+        amount
+    );
 
     if amount > 1 {
         // Remove (amount - 1) tracks from the front of the queue so skip() lands on
@@ -95,6 +108,10 @@ pub async fn skip(
 pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music loop command from user {}",
+        ctx.author().name
+    );
 
     let Ok(data) = player.data::<PlayerData>() else {
         ctx.say("Could not access player data.").await?;
@@ -121,6 +138,10 @@ pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
 pub async fn shuffle(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music shuffle command from user {}",
+        ctx.author().name
+    );
 
     let queue_ref = player.get_queue();
     let mut tracks: Vec<_> = queue_ref.get_queue().await?.into_iter().collect();

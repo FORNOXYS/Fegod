@@ -1,4 +1,4 @@
-use super::helpers::{format_ms, lavalink_guard, player_guard};
+use super::super::helpers::{format_ms, lavalink_guard, player_guard};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::player_context::TrackInQueue;
 use poise::serenity_prelude as serenity;
@@ -58,6 +58,10 @@ fn build_page_buttons(page: usize, total_pages: usize) -> serenity::CreateAction
 pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music queue command from user {}",
+        ctx.author().name
+    );
 
     let tracks: Vec<TrackInQueue> = player.get_queue().get_queue().await?.into_iter().collect();
     let now_playing = player
@@ -101,6 +105,11 @@ pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
             break;
         };
 
+        tracing::debug!(
+            "queue panel button pressed: {:?} (page {})",
+            interaction.data.custom_id,
+            page
+        );
         match interaction.data.custom_id.as_str() {
             "queue_prev" => {
                 page = page.saturating_sub(1);
@@ -174,6 +183,11 @@ pub async fn queue_remove(
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music queue-remove command from user {} (position={})",
+        ctx.author().name,
+        position
+    );
 
     let queue_ref = player.get_queue();
     let mut tracks: Vec<TrackInQueue> = queue_ref.get_queue().await?.into_iter().collect();
@@ -214,6 +228,10 @@ pub async fn queue_remove(
 pub async fn queue_clear(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music queue-clear command from user {}",
+        ctx.author().name
+    );
 
     let queue_ref = player.get_queue();
     let count = queue_ref.get_queue().await?.len();
@@ -252,6 +270,12 @@ pub async fn queue_move(
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    tracing::debug!(
+        "Received /music queue-move command from user {} (from={} to={})",
+        ctx.author().name,
+        from,
+        to
+    );
 
     let queue_ref = player.get_queue();
     let mut tracks: Vec<TrackInQueue> = queue_ref.get_queue().await?.into_iter().collect();
