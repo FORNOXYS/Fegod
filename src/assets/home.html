@@ -1,102 +1,220 @@
 <!DOCTYPE html>
 <html lang="en">
-   <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Fegod Discord Bot</title>
-      <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
-      <style>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fegod Discord Bot</title>
+  <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=JetBrains+Mono:wght@500&display=swap');
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0d1117;
+      --surface:      #161b22;
+      --border:       #21262d;
+      --border-hi:    #30363d;
+      --accent:       #f0883e;
+      --accent-glow:  rgba(240,136,62,0.18);
+      --accent-dim:   rgba(240,136,62,0.10);
+      --blue:         #58a6ff;
+      --text-1:       #f0f6fc;
+      --text-2:       #8b949e;
+      --text-3:       #484f58;
+    }
 
     body {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #0d1117;
-      color: #e6edf3;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 50% at 50% -10%, rgba(240,136,62,0.07) 0%, transparent 70%),
+        radial-gradient(circle at 1px 1px, #1e242c 1px, transparent 0);
+      background-size: 100% 100%, 28px 28px;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--text-1);
     }
 
+    /* ── Card ─────────────────────────────────────────────── */
     .card {
-      text-align: center;
-      padding: 3rem 4rem;
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      max-width: 480px;
       width: 90%;
+      max-width: 440px;
+      animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* glowing top bar */
+    .card-cap {
+      height: 2px;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        var(--accent) 40%,
+        var(--accent) 60%,
+        transparent 100%);
+      border-radius: 2px 2px 0 0;
+      box-shadow: 0 0 18px 2px var(--accent-glow);
+    }
+
+    .card-body {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      padding: 2.75rem 2.75rem 2.25rem;
+      text-align: center;
+    }
+
+    /* ── Logo ─────────────────────────────────────────────── */
+    .logo {
+      width: 152px;
+      margin-bottom: 1.6rem;
+      filter: drop-shadow(0 0 28px rgba(240,136,62,0.12));
+    }
+
+    /* ── Title ────────────────────────────────────────────── */
     h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      margin-bottom: 0.75rem;
-      color: #f0f6fc;
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--text-1);
+      letter-spacing: -0.025em;
+      line-height: 1.1;
     }
 
+    /* ── Version badge ────────────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin-top: 0.6rem;
+      margin-bottom: 1.5rem;
+      padding: 0.22rem 0.65rem 0.22rem 0.55rem;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      font-size: 0.7rem;
+      font-weight: 500;
+      border: 1px solid rgba(240,136,62,0.22);
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+    }
+
+    .badge-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* ── Description ──────────────────────────────────────── */
     p {
-      font-size: 0.95rem;
-      line-height: 1.6;
-      color: #8b949e;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      color: var(--text-2);
       margin-bottom: 2rem;
     }
 
+    /* ── CTA button ───────────────────────────────────────── */
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.45rem;
       padding: 0.65rem 1.5rem;
-      background: #238636;
-      color: #fff;
-      font-size: 0.9rem;
-      font-weight: 600;
+      background: var(--accent);
+      color: #0a0c0f;
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
       text-decoration: none;
-      border-radius: 6px;
-      transition: background 0.15s;
+      border-radius: 7px;
+      transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
     }
 
-    .btn:hover { background: #2ea043; }
+    .btn:hover {
+      background: #f79a55;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(240,136,62,0.28);
+    }
 
+    .btn:active { transform: translateY(0); }
+
+    /* ── Divider ──────────────────────────────────────────── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 2rem 0 1.4rem;
+    }
+
+    /* ── Footer links ─────────────────────────────────────── */
     .footer {
-      margin-top: 2rem;
-      font-size: 0.8rem;
-      color: #484f58;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.45rem;
+      font-size: 0.74rem;
+      color: var(--text-3);
     }
 
-    .footer a { color: #58a6ff; text-decoration: none; }
-    .footer a:hover { text-decoration: underline; }
+    .footer a {
+      color: var(--text-3);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
 
-    .logo { width: 180px; margin-bottom: 1.75rem; }
+    .footer a:hover { color: var(--blue); }
+    .footer .sep { color: var(--border-hi); user-select: none; }
   </style>
-   </head>
-   <body>
-      <div class="card">
+</head>
+<body>
+  <div class="card">
+    <div class="card-cap"></div>
+    <div class="card-body">
 
-         <img class="logo" src="/assets/logo.png" alt="FORNOXYS" />
-         <h1>Fegod Discord Bot</h1>
-         <p>
-            A Discord bot and webhook gateway.<br>
-            See the API docs for available endpoints.
-         </p>
-         <a class="btn" href="/redoc">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-               <path
-                  d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528a.75.75 0 0 1-1.21.59L8 9.982l-4.79 3.636A.75.75 0 0 1 2 13.028V2.5z" />
-            </svg>
-            API Documentation
-         </a>
-         <div class="footer">
-            <a href="https://github.com/FORNOXYS/Fegod-Discord-bot"
-               target="_blank"
-               rel="noopener">GitHub</a>
-            &nbsp;·&nbsp;
-            <a href="/health">Health</a>
-            &nbsp;·&nbsp;
-            <a href="/tos">Terms</a>
-            &nbsp;·&nbsp;
-            <a href="/privacy">Privacy</a>
-         </div>
+      <img class="logo" src="/assets/logo.png" alt="FORNOXYS" />
+
+      <h1>Fegod Discord Bot</h1>
+
+      <div class="badge">
+        <span class="badge-dot"></span>
+        v{{VERSION}}
       </div>
-   </body>
+
+      <p>
+        A Discord bot and webhook gateway<br>
+        built for FORNOXYS.
+      </p>
+
+      <a class="btn" href="/api/redoc">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528a.75.75 0 0 1-1.21.59L8 9.982l-4.79 3.636A.75.75 0 0 1 2 13.028V2.5z"/>
+        </svg>
+        API Documentation
+      </a>
+
+      <hr class="divider" />
+
+      <nav class="footer" aria-label="Footer links">
+        <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/api/health">Health</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/tos">Terms</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="/privacy">Privacy</a>
+      </nav>
+
+    </div>
+  </div>
+</body>
 </html>
