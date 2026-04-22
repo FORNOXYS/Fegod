@@ -1,12 +1,9 @@
 use super::super::controls::get_loop_mode;
-use super::super::helpers::{
-    format_ms, lavalink_guard, player_guard, progress_bar, shuffle_vec, LoopMode, PlayerData,
-};
+use super::super::helpers::{format_ms, lavalink_guard, player_guard, progress_bar, LoopMode};
 use crate::bot::{check_channel, Context, Error};
-use lavalink_rs::player_context::TrackInQueue;
 use poise::serenity_prelude as serenity;
 
-// ── Embed / button builders ────────────────────────────────────────────────
+// ── Embed builder ──────────────────────────────────────────────────────────
 
 #[allow(clippy::too_many_arguments)]
 fn build_now_playing_embed(
@@ -41,6 +38,9 @@ fn build_now_playing_embed(
         .field("Loop", loop_mode.label(), true)
         .field("Volume", format!("{}%", volume / 10), true)
         .field("Up next", format!("{queue_len} track(s) in queue"), false)
+        .footer(serenity::CreateEmbedFooter::new(
+            "Use /music pause · /music skip · /music stop · /music loop · /music shuffle",
+        ))
         .color(if paused {
             serenity::Color::GOLD
         } else {
@@ -53,70 +53,9 @@ fn build_now_playing_embed(
     embed
 }
 
-fn build_controls(paused: bool, loop_mode: LoopMode) -> serenity::CreateActionRow {
-    let pause_resume = if paused {
-        serenity::CreateButton::new("np_resume")
-            .label("▶ Resume")
-            .style(serenity::ButtonStyle::Success)
-    } else {
-        serenity::CreateButton::new("np_pause")
-            .label("⏸ Pause")
-            .style(serenity::ButtonStyle::Secondary)
-    };
-
-    let loop_style = match loop_mode {
-        LoopMode::Off => serenity::ButtonStyle::Secondary,
-        LoopMode::Track | LoopMode::Queue => serenity::ButtonStyle::Primary,
-    };
-
-    serenity::CreateActionRow::Buttons(vec![
-        pause_resume,
-        serenity::CreateButton::new("np_skip")
-            .label("⏭ Skip")
-            .style(serenity::ButtonStyle::Secondary),
-        serenity::CreateButton::new("np_stop")
-            .label("⏹ Stop")
-            .style(serenity::ButtonStyle::Danger),
-        serenity::CreateButton::new("np_loop")
-            .label(loop_mode.label())
-            .emoji(serenity::ReactionType::Unicode(
-                loop_mode.emoji().to_string(),
-            ))
-            .style(loop_style),
-        serenity::CreateButton::new("np_shuffle")
-            .label("🔀 Shuffle")
-            .style(serenity::ButtonStyle::Secondary),
-    ])
-}
-
-fn build_disabled_controls() -> serenity::CreateActionRow {
-    serenity::CreateActionRow::Buttons(vec![
-        serenity::CreateButton::new("np_d1")
-            .label("⏸ Pause")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-        serenity::CreateButton::new("np_d2")
-            .label("⏭ Skip")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-        serenity::CreateButton::new("np_d3")
-            .label("⏹ Stop")
-            .style(serenity::ButtonStyle::Danger)
-            .disabled(true),
-        serenity::CreateButton::new("np_d4")
-            .label("🔁 Loop")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-        serenity::CreateButton::new("np_d5")
-            .label("🔀 Shuffle")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-    ])
-}
-
 // ── Command: /music now ────────────────────────────────────────────────────
 
-/// Show the now-playing panel with interactive controls (active for 3 min).
+/// Show the current now-playing status.
 #[poise::command(slash_command, guild_only, check = "check_channel")]
 pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
@@ -154,170 +93,8 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
         queue_len,
         pd.volume,
     );
-    let row = build_controls(pd.paused, loop_mode);
 
-    let reply = ctx
-        .send(
-            poise::CreateReply::default()
-                .embed(embed)
-                .components(vec![row]),
-        )
-        .await?;
-
-    let msg = reply.message().await?;
-    let msg_id = msg.id;
-    let shard = ctx.serenity_context().shard.clone();
-    let http = ctx.serenity_context().http.clone();
-
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
-
-    loop {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-
-        let Some(interaction) = serenity::collector::ComponentInteractionCollector::new(&shard)
-            .message_id(msg_id)
-            .timeout(remaining)
-            .await
-        else {
-            break;
-        };
-
-        let custom_id = interaction.data.custom_id.clone();
-        tracing::debug!("now-playing panel button pressed: {:?}", custom_id);
-
-        let current_pd = match player.get_player().await {
-            Ok(p) => p,
-            Err(_) => break,
-        };
-
-        match custom_id.as_str() {
-            "np_pause" => {
-                if current_pd.track.is_some() && !current_pd.paused {
-                    let _ = player.set_pause(true).await;
-                }
-            }
-            "np_resume" => {
-                if current_pd.paused {
-                    let _ = player.set_pause(false).await;
-                }
-            }
-            "np_skip" => {
-                let _ = player.skip();
-            }
-            "np_stop" => {
-                let _ = lava_client.delete_player(guild_id).await;
-                if let Some(manager) = songbird::get(ctx.serenity_context()).await {
-                    if manager.get(guild_id).is_some() {
-                        let _ = manager.remove(guild_id).await;
-                    }
-                }
-                interaction
-                    .create_response(
-                        &http,
-                        serenity::CreateInteractionResponse::UpdateMessage(
-                            serenity::CreateInteractionResponseMessage::new()
-                                .embed(
-                                    serenity::CreateEmbed::new()
-                                        .title("⏹ Stopped")
-                                        .description("Playback ended and bot disconnected.")
-                                        .color(serenity::Color::DARK_RED),
-                                )
-                                .components(vec![build_disabled_controls()]),
-                        ),
-                    )
-                    .await?;
-                break;
-            }
-            "np_loop" => {
-                if let Ok(data) = player.data::<PlayerData>() {
-                    let mut mode = data.loop_mode.lock().unwrap();
-                    *mode = mode.cycle();
-                }
-            }
-            "np_shuffle" => {
-                let queue_ref = player.get_queue();
-                if let Ok(deque) = queue_ref.get_queue().await {
-                    let mut tracks: Vec<TrackInQueue> = deque.into_iter().collect();
-                    if !tracks.is_empty() {
-                        shuffle_vec(&mut tracks);
-                        let _ = queue_ref.clear();
-                        let _ = queue_ref.append(tracks.into());
-                    }
-                }
-            }
-            _ => {
-                interaction
-                    .create_response(&http, serenity::CreateInteractionResponse::Acknowledge)
-                    .await?;
-                continue;
-            }
-        }
-
-        // Rebuild the panel from fresh state.
-        let fresh_pd = match player.get_player().await {
-            Ok(p) => p,
-            Err(_) => break,
-        };
-        let fresh_loop = get_loop_mode(&player);
-        let fresh_queue_len = player
-            .get_queue()
-            .get_queue()
-            .await
-            .map(|q| q.len())
-            .unwrap_or(0);
-
-        let new_embed = if let Some(ref t) = fresh_pd.track {
-            build_now_playing_embed(
-                &t.info.title,
-                &t.info.author,
-                t.info.uri.as_deref(),
-                fresh_pd.state.position,
-                t.info.length,
-                t.info.is_stream,
-                fresh_pd.paused,
-                fresh_loop,
-                fresh_queue_len,
-                fresh_pd.volume,
-            )
-        } else {
-            serenity::CreateEmbed::new()
-                .title("Queue finished")
-                .description("No more tracks. Use `/music play` to add more.")
-                .color(serenity::Color::DARK_GREY)
-        };
-
-        let new_row = if fresh_pd.track.is_some() {
-            build_controls(fresh_pd.paused, fresh_loop)
-        } else {
-            build_disabled_controls()
-        };
-
-        interaction
-            .create_response(
-                &http,
-                serenity::CreateInteractionResponse::UpdateMessage(
-                    serenity::CreateInteractionResponseMessage::new()
-                        .embed(new_embed)
-                        .components(vec![new_row]),
-                ),
-            )
-            .await?;
-
-        if fresh_pd.track.is_none() {
-            break;
-        }
-    }
-
-    // Disable buttons once the collector expires.
-    let _ = reply
-        .edit(
-            ctx,
-            poise::CreateReply::default().components(vec![build_disabled_controls()]),
-        )
-        .await;
+    ctx.send(poise::CreateReply::default().embed(embed)).await?;
 
     Ok(())
 }

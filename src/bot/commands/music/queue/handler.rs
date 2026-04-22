@@ -41,26 +41,21 @@ fn build_queue_embed(
         .color(serenity::Color::BLUE)
 }
 
-fn build_page_buttons(page: usize, total_pages: usize) -> serenity::CreateActionRow {
-    let prev = serenity::CreateButton::new("queue_prev")
-        .label("◀ Prev")
-        .style(serenity::ButtonStyle::Secondary)
-        .disabled(page == 0);
-    let next = serenity::CreateButton::new("queue_next")
-        .label("Next ▶")
-        .style(serenity::ButtonStyle::Secondary)
-        .disabled(page + 1 >= total_pages);
-    serenity::CreateActionRow::Buttons(vec![prev, next])
-}
-
-/// Show the current queue with page navigation buttons.
+/// Show the current queue. Use the `page` argument to view other pages.
 #[poise::command(slash_command, guild_only, check = "check_channel")]
-pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
+pub async fn queue(
+    ctx: Context<'_>,
+    #[description = "Page number to view (default: 1)"]
+    #[min = 1]
+    page: Option<u32>,
+) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
+    let page_1based = page.unwrap_or(1) as usize;
     tracing::debug!(
-        "Received /music queue command from user {}",
-        ctx.author().name
+        "Received /music queue command from user {} (page={})",
+        ctx.author().name,
+        page_1based
     );
 
     let tracks: Vec<TrackInQueue> = player.get_queue().get_queue().await?.into_iter().collect();
@@ -72,98 +67,22 @@ pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
         .map(|t| t.info.title.clone());
 
     let total_pages = (tracks.len().saturating_sub(1) / PAGE_SIZE + 1).max(1);
-    let mut page: usize = 0;
+    let page_idx = (page_1based.saturating_sub(1)).min(total_pages.saturating_sub(1));
 
-    let embed = build_queue_embed(&tracks, page, total_pages, now_playing.as_deref());
-    let row = build_page_buttons(page, total_pages);
-
-    let reply = ctx
-        .send(
+    if page_1based > total_pages {
+        ctx.send(
             poise::CreateReply::default()
-                .embed(embed)
-                .components(vec![row]),
+                .content(format!(
+                    "Page **{page_1based}** is out of range (there are only **{total_pages}** page(s))."
+                ))
+                .ephemeral(true),
         )
         .await?;
-
-    let msg = reply.message().await?;
-    let msg_id = msg.id;
-    let shard = ctx.serenity_context().shard.clone();
-    let http = ctx.serenity_context().http.clone();
-
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
-
-    loop {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        let Some(interaction) = serenity::collector::ComponentInteractionCollector::new(&shard)
-            .message_id(msg_id)
-            .timeout(remaining)
-            .await
-        else {
-            break;
-        };
-
-        tracing::debug!(
-            "queue panel button pressed: {:?} (page {})",
-            interaction.data.custom_id,
-            page
-        );
-        match interaction.data.custom_id.as_str() {
-            "queue_prev" => {
-                page = page.saturating_sub(1);
-            }
-            "queue_next" => {
-                if page + 1 < total_pages {
-                    page += 1;
-                }
-            }
-            _ => continue,
-        }
-
-        let fresh: Vec<TrackInQueue> = player.get_queue().get_queue().await?.into_iter().collect();
-        let fresh_now = player
-            .get_player()
-            .await
-            .ok()
-            .and_then(|p| p.track)
-            .map(|t| t.info.title.clone());
-        let fresh_pages = (fresh.len().saturating_sub(1) / PAGE_SIZE + 1).max(1);
-        page = page.min(fresh_pages.saturating_sub(1));
-
-        let new_embed = build_queue_embed(&fresh, page, fresh_pages, fresh_now.as_deref());
-        let new_row = build_page_buttons(page, fresh_pages);
-
-        interaction
-            .create_response(
-                &http,
-                serenity::CreateInteractionResponse::UpdateMessage(
-                    serenity::CreateInteractionResponseMessage::new()
-                        .embed(new_embed)
-                        .components(vec![new_row]),
-                ),
-            )
-            .await?;
+        return Ok(());
     }
 
-    // Disable navigation once the collector expires.
-    let disabled_row = serenity::CreateActionRow::Buttons(vec![
-        serenity::CreateButton::new("queue_prev")
-            .label("◀ Prev")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-        serenity::CreateButton::new("queue_next")
-            .label("Next ▶")
-            .style(serenity::ButtonStyle::Secondary)
-            .disabled(true),
-    ]);
-    let _ = reply
-        .edit(
-            ctx,
-            poise::CreateReply::default().components(vec![disabled_row]),
-        )
-        .await;
+    let embed = build_queue_embed(&tracks, page_idx, total_pages, now_playing.as_deref());
+    ctx.send(poise::CreateReply::default().embed(embed)).await?;
 
     Ok(())
 }

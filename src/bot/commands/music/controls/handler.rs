@@ -103,14 +103,18 @@ pub async fn skip(
     Ok(())
 }
 
-/// Toggle loop mode (Off → Track → Queue → Off).
+/// Set or cycle the loop mode. Pass a mode to set it directly, or omit to cycle.
 #[poise::command(slash_command, guild_only, check = "check_channel", rename = "loop")]
-pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
+pub async fn music_loop(
+    ctx: Context<'_>,
+    #[description = "Loop mode: off, track, or queue (omit to cycle)"] mode: Option<String>,
+) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
     let (_guild_id, player) = player_guard!(ctx, lava_client);
     tracing::debug!(
-        "Received /music loop command from user {}",
-        ctx.author().name
+        "Received /music loop command from user {} (mode={:?})",
+        ctx.author().name,
+        mode
     );
 
     let Ok(data) = player.data::<PlayerData>() else {
@@ -118,10 +122,32 @@ pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
         return Ok(());
     };
 
+    // Validate and resolve the desired mode before acquiring the lock so we
+    // don't hold the guard across the `.await` in the error branch.
+    let mode_lower = mode.as_deref().map(|s| s.to_lowercase());
+    let desired: Option<LoopMode> = match mode_lower.as_deref() {
+        Some("off") => Some(LoopMode::Off),
+        Some("track") => Some(LoopMode::Track),
+        Some("queue") => Some(LoopMode::Queue),
+        None => None,
+        Some(other) => {
+            ctx.send(
+                poise::CreateReply::default()
+                    .content(format!(
+                        "Unknown loop mode **{other}**. Valid options: `off`, `track`, `queue`."
+                    ))
+                    .ephemeral(true),
+            )
+            .await?;
+            return Ok(());
+        }
+    };
+
     let new_mode = {
-        let mut mode = data.loop_mode.lock().unwrap();
-        *mode = mode.cycle();
-        *mode
+        let mut current = data.loop_mode.lock().unwrap();
+        let next = desired.unwrap_or_else(|| current.cycle());
+        *current = next;
+        next
     };
 
     ctx.say(format!(
