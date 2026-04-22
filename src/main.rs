@@ -53,7 +53,7 @@ async fn main() {
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
 
     tracing::info!("HTTP server listening on http://{}", addr);
-    tracing::info!("ReDoc UI available at http://{}/redoc", addr);
+    tracing::info!("ReDoc UI available at http://{}/api/redoc", addr);
 
     let http_task = tokio::spawn(async move {
         let listener = tokio::net::TcpListener::bind(addr).await.unwrap();

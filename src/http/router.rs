@@ -25,8 +25,8 @@ pub fn build(state: AppState) -> Router {
 
     Router::new()
         .merge(site::router::routes())
-        .merge(webhook::router::routes())
+        .merge(Redoc::with_url("/api/redoc", api_doc))
         .merge(api::router::routes())
-        .merge(Redoc::with_url("/redoc", api_doc))
+        .merge(webhook::router::routes())
         .with_state(state)
 }
