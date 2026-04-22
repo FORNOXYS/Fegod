@@ -1,153 +1,200 @@
 <!DOCTYPE html>
 <html lang="en">
-   <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Terms of Service — Fegod Discord Bot</title>
-      <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
-      <style>
-      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Fegod Discord Bot</title>
+  <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=JetBrains+Mono:wght@500&display=swap');
 
-      body {
-        min-height: 100vh;
-        background: #0d1117;
-        color: #e6edf3;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        padding: 3rem 1rem;
-      }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-      .container {
-        max-width: 720px;
-        margin: 0 auto;
-      }
+    :root {
+      --bg:         #0d1117;
+      --surface:    #161b22;
+      --border:     #21262d;
+      --border-hi:  #30363d;
+      --accent:     #f0883e;
+      --blue:       #58a6ff;
+      --text-1:     #f0f6fc;
+      --text-2:     #8b949e;
+      --text-3:       #7d8590;
+    }
 
-      header {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        margin-bottom: 2.5rem;
-        padding-bottom: 1.5rem;
-        border-bottom: 1px solid #30363d;
-      }
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 40% at 50% -5%, rgba(240,136,62,0.06) 0%, transparent 70%),
+        radial-gradient(circle at 1px 1px, #1e242c 1px, transparent 0);
+      background-size: 100% 100%, 28px 28px;
+      color: var(--text-2);
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 3rem 1rem 4rem;
+    }
 
-      header img { height: 36px; }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
 
-      header a {
-        font-size: 0.85rem;
-        color: #58a6ff;
-        text-decoration: none;
-        margin-left: auto;
-      }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
 
-      header a:hover { text-decoration: underline; }
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 3rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-hi);
+    }
 
-      h1 {
-        font-size: 1.75rem;
-        font-weight: 700;
-        color: #f0f6fc;
-        margin-bottom: 0.4rem;
-      }
+    header img { height: 48px; opacity: 0.9; }
 
-      .meta {
-        font-size: 0.8rem;
-        color: #484f58;
-        margin-bottom: 2.5rem;
-      }
+    .back-link {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: var(--text-3);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: var(--blue); }
 
-      h2 {
-        font-size: 1.05rem;
-        font-weight: 600;
-        color: #f0f6fc;
-        margin: 2rem 0 0.6rem;
-      }
+    /* ── Title ── */
+    .title-block { margin-bottom: 2.5rem; }
 
-      p, li {
-        font-size: 0.95rem;
-        line-height: 1.7;
-        color: #8b949e;
-      }
+    h1 {
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-1);
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      margin-bottom: 0.5rem;
+    }
 
-      ul {
-        padding-left: 1.4rem;
-        margin-top: 0.4rem;
-      }
+    .meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--text-3);
+      letter-spacing: 0.05em;
+    }
 
-      li { margin-bottom: 0.3rem; }
+    /* ── Sections ── */
+    section { margin-bottom: 1.75rem; }
 
-      footer {
-        margin-top: 3rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid #30363d;
-        font-size: 0.8rem;
-        color: #484f58;
-        text-align: center;
-      }
+    h2 {
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.55rem;
+    }
 
-      footer a { color: #58a6ff; text-decoration: none; }
-      footer a:hover { text-decoration: underline; }
-    </style>
-   </head>
-   <body>
-      <div class="container">
-         <header>
-            <a href="/"><img src="/assets/logo.png" alt="FORNOXYS" /></a>
-            <a href="/">← Back to Home</a>
-         </header>
+    p { font-size: 0.9rem; line-height: 1.8; }
 
-         <h1>Terms of Service</h1>
-         <p class="meta">Last updated: 2026-04-20</p>
+    ul {
+      padding-left: 1.25rem;
+      margin-top: 0.5rem;
+    }
 
-         <h2>1. Acceptance</h2>
-         <p>By adding Fegod Discord Bot to your server or using any of its
-            features, you agree to these Terms of Service. If you do not agree,
-            remove the bot from your server.</p>
+    li {
+      font-size: 0.9rem;
+      line-height: 1.8;
+      margin-bottom: 0.3rem;
+    }
 
-         <h2>2. Description of Service</h2>
-         <p>Fegod Discord Bot is a webhook gateway and Discord bot operated by
-            FORNOXYS. It receives status page events from external providers and
-            forwards them as formatted embeds to configured Discord
-            channels.</p>
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
 
-         <h2>3. Acceptable Use</h2>
-         <p>You agree not to:</p>
-         <ul>
-            <li>Use the bot to distribute spam, malware, or illegal
-               content.</li>
-            <li>Attempt to disrupt, reverse-engineer, or exploit the
-               service.</li>
-            <li>Use the service in violation of Discord's <a
-                  href="https://discord.com/terms" target="_blank"
-                  rel="noopener" style="color:#58a6ff">Terms of
-                  Service</a>.</li>
-         </ul>
+    /* ── Footer ── */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.5rem;
+      font-size: 0.74rem;
+      color: var(--text-3);
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
 
-         <h2>4. Availability</h2>
-         <p>We strive for high availability but provide no uptime guarantees.
-            The service may be interrupted for maintenance, updates, or
-            circumstances beyond our control.</p>
+    footer a { color: var(--text-3); text-decoration: none; transition: color 0.15s; }
+    footer a:hover { color: var(--blue); }
+    .sep { color: var(--border-hi); user-select: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
 
-         <h2>5. Modifications</h2>
-         <p>We reserve the right to modify or discontinue any part of the
-            service at any time. Continued use after changes constitutes
-            acceptance of the updated terms.</p>
+    <header>
+      <a href="/"><img src="/assets/logo.png" alt="FORNOXYS" /></a>
+      <a class="back-link" href="/">← Home</a>
+    </header>
 
-         <h2>6. Disclaimer of Warranties</h2>
-         <p>The service is provided "as is" without warranties of any kind,
-            express or implied. FORNOXYS is not liable for any damages arising
-            from your use of the service.</p>
+    <div class="title-block">
+      <h1>Terms of Service</h1>
+      <p class="meta">Last updated: 2026-04-20</p>
+    </div>
 
-         <h2>7. Contact</h2>
-         <p>Questions? Open an issue on <a
-               href="https://github.com/FORNOXYS/Fegod-Discord-bot"
-               target="_blank" rel="noopener"
-               style="color:#58a6ff">GitHub</a>.</p>
+    <section>
+      <h2>1. Acceptance</h2>
+      <p>By adding Fegod Discord Bot to your server or using any of its features, you agree to these Terms of Service. If you do not agree, remove the bot from your server.</p>
+    </section>
 
-         <footer>
-            <a href="/">Home</a> &nbsp;·&nbsp;
-            <a href="/privacy">Privacy Policy</a> &nbsp;·&nbsp;
-            <a href="https://github.com/FORNOXYS/Fegod-Discord-bot"
-               target="_blank" rel="noopener">GitHub</a>
-         </footer>
-      </div>
-   </body>
+    <section>
+      <h2>2. Description of Service</h2>
+      <p>Fegod Discord Bot is a webhook gateway and Discord bot operated by FORNOXYS. It receives status page events from external providers and forwards them as formatted embeds to configured Discord channels.</p>
+    </section>
+
+    <section>
+      <h2>3. Acceptable Use</h2>
+      <p>You agree not to:</p>
+      <ul>
+        <li>Use the bot to distribute spam, malware, or illegal content.</li>
+        <li>Attempt to disrupt, reverse-engineer, or exploit the service.</li>
+        <li>Use the service in violation of Discord's <a href="https://discord.com/terms" target="_blank" rel="noopener">Terms of Service</a>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Availability</h2>
+      <p>We strive for high availability but provide no uptime guarantees. The service may be interrupted for maintenance, updates, or circumstances beyond our control.</p>
+    </section>
+
+    <section>
+      <h2>5. Modifications</h2>
+      <p>We reserve the right to modify or discontinue any part of the service at any time. Continued use after changes constitutes acceptance of the updated terms.</p>
+    </section>
+
+    <section>
+      <h2>6. Disclaimer of Warranties</h2>
+      <p>The service is provided "as is" without warranties of any kind, express or implied. FORNOXYS is not liable for any damages arising from your use of the service.</p>
+    </section>
+
+    <section>
+      <h2>7. Contact</h2>
+      <p>Questions? Open an issue on <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener">GitHub</a>.</p>
+    </section>
+
+    <footer>
+      <a href="/">Home</a>
+      <span class="sep" aria-hidden="true">·</span>
+      <a href="/privacy">Privacy Policy</a>
+      <span class="sep" aria-hidden="true">·</span>
+      <a href="https://github.com/FORNOXYS/Fegod-Discord-bot" target="_blank" rel="noopener">GitHub</a>
+    </footer>
+
+  </div>
+</body>
 </html>
