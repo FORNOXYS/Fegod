@@ -1,7 +1,8 @@
 use crate::bot::{Context, Error};
 use poise::serenity_prelude as serenity;
 use std::ops::Deref;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use tokio::task::JoinHandle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum LoopMode {
@@ -38,12 +39,24 @@ impl LoopMode {
 
 pub struct PlayerData {
     pub loop_mode: Mutex<LoopMode>,
+    pub guild_id: serenity::GuildId,
+    pub songbird: Arc<songbird::Songbird>,
+    pub idle_task: Mutex<Option<JoinHandle<()>>>,
 }
 
-impl Default for PlayerData {
-    fn default() -> Self {
+impl PlayerData {
+    pub fn new(guild_id: serenity::GuildId, songbird: Arc<songbird::Songbird>) -> Self {
         Self {
             loop_mode: Mutex::new(LoopMode::Off),
+            guild_id,
+            songbird,
+            idle_task: Mutex::new(None),
+        }
+    }
+
+    pub fn cancel_idle_task(&self) {
+        if let Some(handle) = self.idle_task.lock().unwrap().take() {
+            handle.abort();
         }
     }
 }
@@ -114,7 +127,7 @@ pub async fn join_voice(ctx: &Context<'_>, guild_id: serenity::GuildId) -> Resul
                 .create_player_context_with_data::<PlayerData>(
                     guild_id,
                     connection_info,
-                    std::sync::Arc::new(PlayerData::default()),
+                    Arc::new(PlayerData::new(guild_id, Arc::clone(&manager))),
                 )
                 .await?;
             Ok(true)
