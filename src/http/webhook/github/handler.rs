@@ -572,7 +572,7 @@ fn build_pr_review_message(payload: &PullRequestReviewPayload, now: &str) -> Opt
             title: format!("{} {} — #{}: {}", emoji, label, pr.number, pr.title),
             description,
             color,
-            url: Some(review.html_url.clone()),
+            url: Some(pr.html_url.clone()),
             fields: vec![
                 EmbedField {
                     name: "Repository".to_string(),
@@ -582,6 +582,11 @@ fn build_pr_review_message(payload: &PullRequestReviewPayload, now: &str) -> Opt
                 EmbedField {
                     name: "Reviewer".to_string(),
                     value: format!("[{}]({})", review.user.login, review.user.html_url),
+                    inline: true,
+                },
+                EmbedField {
+                    name: "View Review".to_string(),
+                    value: format!("[Open review]({})", review.html_url),
                     inline: true,
                 },
             ],
