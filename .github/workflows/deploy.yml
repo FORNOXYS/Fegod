@@ -1,0 +1,16 @@
+name: Deploy on Release
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: fegod-dc-bot-server
+    environment: production
+    steps:
+      - name: Deploy ${{ github.event.release.tag_name }}
+        working-directory: /home/ubuntu/Fegod-Discord-bot
+        run: ./deploy.sh ${{ github.event.release.tag_name }}
