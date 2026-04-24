@@ -1,14 +1,13 @@
-use axum::Router;
+use axum::{routing::get, Router};
 
-use crate::http::site::{home, legal, logo, music};
+use crate::http::site::{handler, logo};
+use crate::AppState;
 
-pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+pub fn routes() -> Router<AppState> {
     Router::new()
-        // Home page
-        .merge(home::routes())
-        // Static assets
+        .route("/", get(handler::home))
+        .route("/music", get(handler::music))
+        .route("/tos", get(handler::tos))
+        .route("/privacy", get(handler::privacy))
         .merge(logo::routes())
-        .merge(legal::routes())
-        // Music control page
-        .nest("/music", music::routes())
 }

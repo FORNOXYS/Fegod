@@ -38,3 +38,8 @@ server.log
 
 # Claude
 .claude/settings.local.json
+
+# Frontend build artifacts
+frontend/node_modules
+frontend/.next
+frontend/out

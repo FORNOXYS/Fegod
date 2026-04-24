@@ -1,4 +1,5 @@
 use axum::Router;
+use tower_http::services::ServeDir;
 use utoipa::OpenApi;
 use utoipa_redoc::{Redoc, Servable};
 
@@ -28,5 +29,6 @@ pub fn build(state: AppState) -> Router {
         .merge(Redoc::with_url("/api/redoc", api_doc))
         .merge(api::router::routes())
         .merge(webhook::router::routes())
+        .fallback_service(ServeDir::new("frontend/out"))
         .with_state(state)
 }

@@ -30,6 +30,7 @@ cd "$SCRIPT_DIR"
 # ── pre-flight ──────────────────────────────────────────────────────────────────
 [[ -f .env ]] || die ".env not found — copy .env.example and fill in your values."
 command -v cargo >/dev/null || die "cargo not found — install Rust first."
+command -v npm   >/dev/null || die "npm not found — install Node.js 20+ first."
 
 # ── fetch & checkout ────────────────────────────────────────────────────────────
 if [[ -n "$TAG" ]]; then
@@ -41,6 +42,11 @@ else
     step "Pulling latest code"
     git pull --ff-only
 fi
+
+# ── build frontend ──────────────────────────────────────────────────────────────
+step "Building frontend (Next.js)"
+(cd "$SCRIPT_DIR/frontend" && npm install --prefer-offline && npm run build)
+echo "    Static output: $SCRIPT_DIR/frontend/out"
 
 # ── build ───────────────────────────────────────────────────────────────────────
 step "Building release binary"

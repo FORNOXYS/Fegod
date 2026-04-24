@@ -1,5 +1,3 @@
-pub mod home;
-pub mod legal;
+mod handler;
 pub mod logo;
-pub mod music;
 pub mod router;
