@@ -77,7 +77,8 @@ export default function MusicPage() {
   )
 
   useEffect(() => {
-    const saved = localStorage.getItem('fegod_guild_id')
+    const fromUrl = new URLSearchParams(window.location.search).get('guild')
+    const saved = fromUrl ?? localStorage.getItem('fegod_guild_id')
     if (saved) {
       setInputValue(saved)
       connect(saved)
@@ -116,21 +117,28 @@ export default function MusicPage() {
   return (
     <main className="min-h-screen flex flex-col items-center justify-center px-4 py-6 gap-4">
       {/* Guild ID bar */}
-      <div className="flex gap-2 items-center w-full max-w-[500px] animate-rise-fast">
-        <Input
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && connect()}
-          placeholder="Guild ID (server snowflake)"
-          inputMode="numeric"
-        />
-        <Button
-          variant="primary"
-          onClick={() => connect()}
-          className="shrink-0 px-[18px] py-2.5"
-        >
-          Connect
-        </Button>
+      <div className="flex flex-col gap-1.5 w-full max-w-[500px] animate-rise-fast">
+        <div className="flex gap-2 items-center">
+          <Input
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && connect()}
+            placeholder="Guild ID (server snowflake)"
+            inputMode="numeric"
+          />
+          <Button
+            variant="primary"
+            onClick={() => connect()}
+            className="shrink-0 px-[18px] py-2.5"
+          >
+            Connect
+          </Button>
+        </div>
+        <p className="text-[12px] text-text2 px-1">
+          Use <code className="text-text1">/music web</code> in Discord to get a pre-filled link, or
+          enable <strong>Developer Mode</strong> (User Settings → Advanced), then right-click your
+          server icon and choose <strong>Copy Server ID</strong>.
+        </p>
       </div>
 
       {/* Error bar */}
