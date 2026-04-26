@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# ── Rust ────────────────────────────────────────────────────────────────────────
+if echo "$STAGED" | grep -qE '\.rs$|^Cargo\.(toml|lock)$|^clippy\.toml$|^rustfmt\.toml$'; then
+  echo ">>> cargo fmt"
+  cargo fmt --all
+  git add -u
+
+  echo ">>> cargo clippy"
+  cargo clippy --all-targets -- -D warnings
+fi
+
+# ── Frontend ────────────────────────────────────────────────────────────────────
+if echo "$STAGED" | grep -qE '^frontend/'; then
+  echo ">>> frontend lint-staged"
+  (cd frontend && bun x lint-staged --relative)
+
+  echo ">>> frontend typecheck"
+  (cd frontend && bun run typecheck)
+fi
+
+echo ">>> pre-commit checks passed"
