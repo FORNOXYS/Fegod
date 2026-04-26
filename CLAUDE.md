@@ -191,7 +191,7 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-s
   tailwind.config.ts        — custom color tokens matching the design system
 ```
 
-**Frontend build:** run `cd frontend && npm install && npm run build` to generate `frontend/out/`.
+**Frontend build:** run `cd frontend && bun install && bun run build` to generate `frontend/out/`.
 The Rust server reads page HTML from `frontend/out/` at runtime and serves `_next/` bundles via `ServeDir`.
 
 

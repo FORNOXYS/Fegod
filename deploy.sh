@@ -30,7 +30,7 @@ cd "$SCRIPT_DIR"
 # ── pre-flight ──────────────────────────────────────────────────────────────────
 [[ -f .env ]] || die ".env not found — copy .env.example and fill in your values."
 command -v cargo >/dev/null || die "cargo not found — install Rust first."
-command -v npm   >/dev/null || die "npm not found — install Node.js 20+ first."
+command -v bun   >/dev/null || die "bun not found — install Bun first (https://bun.sh)."
 
 # ── fetch & checkout ────────────────────────────────────────────────────────────
 if [[ -n "$TAG" ]]; then
@@ -45,7 +45,7 @@ fi
 
 # ── build frontend ──────────────────────────────────────────────────────────────
 step "Building frontend (Next.js)"
-(cd "$SCRIPT_DIR/frontend" && npm install --prefer-offline && npm run build)
+(cd "$SCRIPT_DIR/frontend" && bun install && bun run build)
 echo "    Static output: $SCRIPT_DIR/frontend/out"
 
 # ── build ───────────────────────────────────────────────────────────────────────

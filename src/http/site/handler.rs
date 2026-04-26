@@ -36,6 +36,6 @@ pub async fn privacy() -> Html<String> {
 fn not_built(file: &str) -> String {
     format!(
         "<p style='font-family:sans-serif;padding:2rem'>Frontend not built ({file}) — \
-         run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>.</p>"
+         run <code>cd frontend &amp;&amp; bun install &amp;&amp; bun run build</code>.</p>"
     )
 }
