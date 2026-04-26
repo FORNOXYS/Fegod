@@ -25,14 +25,14 @@ Thank you for your interest in contributing. This guide covers the development w
 
 ## Getting Started
 
-**Prerequisites:** Rust 1.75+, a Discord bot token, and a Discord webhook URL.
+**Prerequisites:** Rust 1.75+, [Bun](https://bun.sh), a Discord bot token, and a Discord webhook URL.
 
 ```bash
 git clone https://github.com/FORNOXYS/Fegod-Discord-bot.git
 cd Fegod-Discord-bot
 
-# Activate pre-commit hooks (required)
-git config core.hooksPath .githooks
+# Activate pre-commit hooks (required) — husky's prepare script wires up .husky/
+cd frontend && bun install && cd ..
 
 # Configure environment
 cp .env.example .env
@@ -198,6 +198,9 @@ The pre-commit hook enforces these automatically, but run them locally before pu
 cargo fmt --all                            # format (required)
 cargo clippy --all-targets -- -D warnings  # lint (zero warnings allowed)
 cargo build --release                      # confirm release build passes
+
+# Frontend (only if you touched frontend/):
+cd frontend && bun run lint && bun run typecheck
 ```
 
 Additional guidelines:

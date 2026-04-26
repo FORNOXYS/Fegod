@@ -6,10 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First-time setup
 
-After cloning, activate the committed git hooks:
+After cloning, install frontend deps — this triggers husky's `prepare` script
+which sets `core.hooksPath` to `.husky/` and activates the pre-commit hook
+(Rust `fmt` + `clippy`, plus frontend ESLint + `tsc --noEmit`):
 
 ```bash
-git config core.hooksPath .githooks
+cd frontend && bun install
 ```
 
 ## Commands
