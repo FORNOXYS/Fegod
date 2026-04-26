@@ -18,8 +18,8 @@ pub async fn generate_title(
     description: &str,
 ) -> anyhow::Result<String> {
     let prompt = format!(
-        "Generate a concise GitHub issue title (under 80 characters, no quotes) for the following \
-         {kind}. The title should clearly summarise the issue without a prefix like \"Bug:\" or \
+        "Generate a concise GitHub issue title (under 60 characters, no quotes) for the following \
+         {kind}. The title should clearly summarize the issue without a prefix like \"Bug:\" or \
          \"Feature:\". Return only the title text.\n\n{description}"
     );
 
@@ -53,6 +53,6 @@ pub async fn generate_title(
         .filter(|t| !t.is_empty())
         .ok_or_else(|| anyhow::anyhow!("Anthropic returned empty response"))?;
 
-    // Truncate to 80 chars as a safety net
+    // Truncate to 60 chars as a safety net
     Ok(title.chars().take(80).collect())
 }

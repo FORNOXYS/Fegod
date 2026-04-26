@@ -1,6 +1,6 @@
 use super::dto::{BugModal, FeatureModal};
-use crate::bot::{check_channel, Data, Error};
 use crate::anthropic;
+use crate::bot::{check_channel, Data, Error};
 
 type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
@@ -66,7 +66,13 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
     };
 
     let author_name = ctx.author().name.clone();
-    let title = ai_title(ctx.data(), "feature request", &modal_data.request, "Feature").await;
+    let title = ai_title(
+        ctx.data(),
+        "feature request",
+        &modal_data.request,
+        "Feature",
+    )
+    .await;
     let body = format!(
         "**Requested by:** {}\n\n**Description:**\n{}",
         author_name, modal_data.request
