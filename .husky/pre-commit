@@ -16,7 +16,7 @@ fi
 # ── Frontend ────────────────────────────────────────────────────────────────────
 if echo "$STAGED" | grep -qE '^frontend/'; then
   echo ">>> frontend lint-staged"
-  (cd frontend && bunx lint-staged --relative)
+  (cd frontend && bun x lint-staged --relative)
 
   echo ">>> frontend typecheck"
   (cd frontend && bun run typecheck)
