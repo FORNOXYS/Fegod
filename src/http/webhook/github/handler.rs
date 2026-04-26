@@ -364,7 +364,8 @@ fn build_release_message(payload: &ReleasePayload, now: &str) -> Option<WebhookM
         "published" if release.prerelease => ("🧪", "Pre-release published", 0xF39C12_u32),
         "published" => ("🚀", "Release published", 0x2ECC71_u32),
         "prereleased" => ("🧪", "Pre-release published", 0xF39C12_u32),
-        "created" => ("📋", "Release draft created", 0x6E7681_u32),
+        // Only notify for draft creation, not direct publishes (those fire "published").
+        "created" if release.draft => ("📋", "Release draft created", 0x6E7681_u32),
         "deleted" => ("🗑️", "Release deleted", 0xE74C3C_u32),
         _ => return None,
     };
@@ -374,9 +375,11 @@ fn build_release_message(payload: &ReleasePayload, now: &str) -> Option<WebhookM
         300,
     );
 
+    let display_name = release.name.as_deref().unwrap_or(&release.tag_name);
+
     Some(WebhookMessage {
         embeds: vec![Embed {
-            title: format!("{} {} — {}", emoji, label, release.tag_name),
+            title: format!("{} {} — {}", emoji, label, display_name),
             description,
             color,
             url: Some(release.html_url.clone()),
