@@ -5,8 +5,8 @@ use sha2::Sha256;
 use std::time::{Duration, Instant};
 
 use super::dto::{
-    CreatePayload, DeletePayload, ForkPayload, IssuePayload, PrPayload,
-    PullRequestReviewPayload, PushPayload, ReleasePayload, WatchPayload,
+    CreatePayload, DeletePayload, ForkPayload, IssuePayload, PrPayload, PullRequestReviewPayload,
+    PushPayload, ReleasePayload, WatchPayload,
 };
 use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 use crate::AppState;
@@ -546,7 +546,10 @@ fn build_delete_message(payload: &DeletePayload, now: &str) -> Option<WebhookMes
     })
 }
 
-fn build_pr_review_message(payload: &PullRequestReviewPayload, now: &str) -> Option<WebhookMessage> {
+fn build_pr_review_message(
+    payload: &PullRequestReviewPayload,
+    now: &str,
+) -> Option<WebhookMessage> {
     if payload.action != "submitted" {
         return None;
     }
