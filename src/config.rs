@@ -15,6 +15,8 @@ pub(crate) struct Config {
     pub(crate) lavalink_host: Option<String>,
     /// Lavalink server password.
     pub(crate) lavalink_password: Option<String>,
+    /// Anthropic API key for AI-generated issue titles in /report.
+    pub(crate) anthropic_api_key: Option<String>,
 }
 
 impl Config {
@@ -34,6 +36,7 @@ impl Config {
         let github_webhook_secret = optional("GITHUB_WEBHOOK_SECRET");
         let lavalink_host = optional("LAVALINK_HOST");
         let lavalink_password = optional("LAVALINK_PASSWORD");
+        let anthropic_api_key = optional("ANTHROPIC_API_KEY");
 
         Self {
             claude_status_webhook_url,
@@ -48,6 +51,7 @@ impl Config {
             github_webhook_secret,
             lavalink_host,
             lavalink_password,
+            anthropic_api_key,
         }
     }
 
@@ -82,6 +86,11 @@ impl Config {
         match &self.lavalink_host {
             Some(host) => tracing::info!("Lavalink             : {}", host),
             None => tracing::info!("Lavalink             : disabled"),
+        }
+
+        match &self.anthropic_api_key {
+            Some(_) => tracing::info!("Anthropic AI titles  : enabled"),
+            None => tracing::info!("Anthropic AI titles  : disabled (ANTHROPIC_API_KEY not set)"),
         }
     }
 }
