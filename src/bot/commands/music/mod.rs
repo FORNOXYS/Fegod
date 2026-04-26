@@ -4,6 +4,7 @@ mod play;
 mod player_info;
 mod queue;
 mod stop;
+mod web;
 
 pub use helpers::PlayerData;
 
@@ -29,6 +30,7 @@ use crate::bot::{check_channel, Error};
         "queue::queue_remove",
         "queue::queue_clear",
         "queue::queue_move",
+        "web::web",
     )
 )]
 pub async fn music(_ctx: crate::bot::Context<'_>) -> Result<(), Error> {
