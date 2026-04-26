@@ -361,11 +361,12 @@ fn build_release_message(payload: &ReleasePayload, now: &str) -> Option<WebhookM
     let repo = &payload.repository;
 
     let (emoji, label, color) = match payload.action.as_str() {
+        "created" if release.draft => ("📋", "Release draft created", 0x6E7681_u32),
+        "created" if release.prerelease => ("🧪", "Pre-release created", 0xF39C12_u32),
+        "created" => ("🚀", "Release created", 0x2ECC71_u32),
+        "prereleased" => ("🧪", "Pre-release published", 0xF39C12_u32),
         "published" if release.prerelease => ("🧪", "Pre-release published", 0xF39C12_u32),
         "published" => ("🚀", "Release published", 0x2ECC71_u32),
-        "prereleased" => ("🧪", "Pre-release published", 0xF39C12_u32),
-        // Only notify for draft creation, not direct publishes (those fire "published").
-        "created" if release.draft => ("📋", "Release draft created", 0x6E7681_u32),
         "deleted" => ("🗑️", "Release deleted", 0xE74C3C_u32),
         _ => return None,
     };
