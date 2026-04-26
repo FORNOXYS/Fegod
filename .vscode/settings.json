@@ -9,6 +9,7 @@
       "jsonwebtoken",
       "lavalink",
       "MSVC",
+      "prereleased",
       "redoc",
       "reqwest",
       "rustls",

@@ -114,8 +114,10 @@ pub struct PushPayload {
 #[derive(Deserialize)]
 pub struct Release {
     pub tag_name: String,
+    pub name: Option<String>,
     pub html_url: String,
     pub body: Option<String>,
+    pub draft: bool,
     pub prerelease: bool,
     pub author: GitHubUser,
 }
