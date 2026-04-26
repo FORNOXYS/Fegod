@@ -6,10 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First-time setup
 
-After cloning, activate the committed git hooks:
+After cloning, install frontend deps — this triggers husky's `prepare` script
+which sets `core.hooksPath` to `.husky/` and activates the pre-commit hook
+(Rust `fmt` + `clippy`, plus frontend ESLint + `tsc --noEmit`):
 
 ```bash
-git config core.hooksPath .githooks
+cd frontend && bun install
 ```
 
 ## Commands
@@ -57,6 +59,7 @@ Copy `.env.example` to `.env` before running:
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
+| `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
 | `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
 ## Architecture
@@ -153,11 +156,12 @@ src/
         router.rs           — route registration and OpenAPI fragment
     site/
       mod.rs
-      router.rs             — merges static site routes
-      home.rs               — GET /
-      logo.rs               — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
-      legal.rs              — GET /tos, /privacy (embedded HTML)
-      music.rs              — GET /music (music control web UI)
+      handler.rs            — GET /, /music, /tos, /privacy — reads built HTML from frontend/out/
+      router.rs             — assembles page routes + logo routes; ServeDir fallback in http/router.rs
+      logo/
+        mod.rs              — re-exports routes
+        handler.rs          — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
+        router.rs           — route registration
     webhook/
       mod.rs
       router.rs             — merges webhook routes and OpenAPI fragments
@@ -172,12 +176,27 @@ src/
         handler.rs          — POST /webhook/github — sig verify, dedup, Discord notify
         router.rs           — route registration and OpenAPI fragment
   assets/
-    home.html               — home page template (embedded via include_str!)
-    music.html              — music control web UI (embedded via include_str!)
-    tos.html                — terms of service page (embedded via include_str!)
-    privacy.html            — privacy policy page (embedded via include_str!)
-    logos/                  — PNG logo files (embedded at compile time)
+    logos/                  — PNG logo files (embedded at compile time via include_bytes!)
+frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-style components + lucide-react)
+  src/
+    app/
+      layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font)
+      page.tsx              — GET / — home page (fetches version from /api/health)
+      music/page.tsx        — GET /music — music control UI (polls /api/music/{id}/now-playing)
+      tos/page.tsx          — GET /tos — terms of service
+      privacy/page.tsx      — GET /privacy — privacy policy
+    components/
+      ui/                   — shadcn-style primitives (Button, Badge, Input, Card)
+      site-footer.tsx       — shared footer component
+    lib/
+      utils.ts              — cn() helper (clsx + tailwind-merge)
+  next.config.ts            — output: 'export' (static HTML/CSS/JS → frontend/out/)
+  tailwind.config.ts        — custom color tokens matching the design system
 ```
+
+**Frontend build:** run `cd frontend && bun install && bun run build` to generate `frontend/out/`.
+The Rust server reads page HTML from `frontend/out/` at runtime and serves `_next/` bundles via `ServeDir`.
+
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
 

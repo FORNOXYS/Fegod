@@ -3,6 +3,7 @@ mod config;
 mod http;
 mod util;
 
+pub(crate) use util::anthropic;
 pub(crate) use util::discord;
 pub(crate) use util::github;
 
@@ -76,6 +77,7 @@ async fn main() {
                 password: cfg.lavalink_password,
                 handle: lavalink_handle,
             },
+            cfg.anthropic_api_key,
         )
         .await
         {
