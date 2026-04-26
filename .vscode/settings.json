@@ -14,6 +14,7 @@
       "rustls",
       "serde",
       "shortlink",
+      "turbopack",
       "utoipa",
       "ytsearch"
    ]

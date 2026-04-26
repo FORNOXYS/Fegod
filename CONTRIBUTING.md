@@ -116,6 +116,8 @@ This project follows [Semantic Versioning](https://semver.org/):
 | **MINOR** (`0.Y.0`) | New backward-compatible feature |
 | **PATCH** (`0.0.Z`) | Bug fix, docs, dependency bump  |
 
+The version in `Cargo.toml` is the single source of truth for the whole release. The frontend (`frontend/package.json`) is private, not published to npm, and intentionally pinned at `0.0.0` — it ships as a static build artifact embedded into the same release as the Rust binary, and the home page reads the live version from `/api/health`.
+
 ---
 
 ## Branch Naming
