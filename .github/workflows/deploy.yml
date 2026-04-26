@@ -11,6 +11,10 @@ jobs:
     runs-on: fegod-dc-bot-server
     environment: production
     steps:
+      - name: set permissions
+        working-directory: /home/ubuntu/Fegod-Discord-bot
+        run: chmod +x ./deploy.sh
+
       - name: Deploy ${{ github.event.release.tag_name }}
         working-directory: /home/ubuntu/Fegod-Discord-bot
         run: ./deploy.sh ${{ github.event.release.tag_name }}
