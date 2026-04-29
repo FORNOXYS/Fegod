@@ -13,6 +13,7 @@
       "jsonwebtoken",
       "lavalink",
       "libopus",
+      "mgmt",
       "msrv",
       "MSVC",
       "prereleased",
