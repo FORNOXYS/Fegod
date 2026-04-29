@@ -1,9 +1,39 @@
 [package]
-edition = "2021"
-name = "fegod-discord-bot"
-version = "4.5.0"
+name = "fegod"
+edition.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "fegod"
+path = "src/main.rs"
 
 [dependencies]
+fegod-core = {workspace = true}
+fegod-http = {workspace = true}
+fegod-discord = {workspace = true}
+anyhow = {workspace = true}
+axum = {workspace = true}
+reqwest = {workspace = true}
+tokio = {workspace = true}
+tower-http = {workspace = true}
+tracing = {workspace = true}
+utoipa = {workspace = true}
+utoipa-redoc = {workspace = true}
+
+[workspace]
+members = [
+    ".",
+    "crates/fegod-core",
+    "crates/fegod-http",
+    "crates/fegod-discord",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+version = "4.5.0"
+
+[workspace.dependencies]
 anyhow = "1"
 axum = {version = "0.7", features = ["json"]}
 chrono = {version = "0.4", features = ["serde"]}
@@ -24,6 +54,9 @@ tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
 utoipa = {version = "4", features = ["axum_extras", "chrono"]}
 utoipa-redoc = {version = "4", features = ["axum"]}
+fegod-core = {path = "crates/fegod-core"}
+fegod-http = {path = "crates/fegod-http"}
+fegod-discord = {path = "crates/fegod-discord"}
 
 [patch.crates-io]
 audiopus_sys = {path = "vendor/audiopus_sys"}

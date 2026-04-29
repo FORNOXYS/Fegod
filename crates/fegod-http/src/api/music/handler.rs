@@ -3,9 +3,9 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use poise::serenity_prelude as serenity;
+use fegod_discord::{format_ms, LoopMode, PlayerData};
+use serenity::model::id::GuildId;
 
-use crate::bot::commands::music::helpers::{format_ms, LoopMode, PlayerData};
 use crate::AppState;
 
 use super::dto::{ActionResponse, ErrorResponse, LoopModeDto, NowPlayingResponse, TrackInfo};
@@ -44,7 +44,7 @@ pub(super) async fn now_playing(
         .get()
         .ok_or_else(|| err(StatusCode::SERVICE_UNAVAILABLE, "Music service not ready"))?;
 
-    let gid = serenity::GuildId::new(guild_id);
+    let gid = GuildId::new(guild_id);
     let Some(player) = lava.get_player_context(gid) else {
         return Ok(Json(NowPlayingResponse {
             playing: false,
@@ -101,7 +101,7 @@ pub(super) async fn toggle_pause(
         .get()
         .ok_or_else(|| err(StatusCode::SERVICE_UNAVAILABLE, "Music service not ready"))?;
 
-    let gid = serenity::GuildId::new(guild_id);
+    let gid = GuildId::new(guild_id);
     let player = lava
         .get_player_context(gid)
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "No active player for this guild"))?;
@@ -140,7 +140,7 @@ pub(super) async fn skip(
         .get()
         .ok_or_else(|| err(StatusCode::SERVICE_UNAVAILABLE, "Music service not ready"))?;
 
-    let gid = serenity::GuildId::new(guild_id);
+    let gid = GuildId::new(guild_id);
     let player = lava
         .get_player_context(gid)
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "No active player for this guild"))?;
@@ -173,7 +173,7 @@ pub(super) async fn stop(
         .get()
         .ok_or_else(|| err(StatusCode::SERVICE_UNAVAILABLE, "Music service not ready"))?;
 
-    let gid = serenity::GuildId::new(guild_id);
+    let gid = GuildId::new(guild_id);
     lava.get_player_context(gid)
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "No active player for this guild"))?;
 
@@ -205,7 +205,7 @@ pub(super) async fn cycle_loop(
         .get()
         .ok_or_else(|| err(StatusCode::SERVICE_UNAVAILABLE, "Music service not ready"))?;
 
-    let gid = serenity::GuildId::new(guild_id);
+    let gid = GuildId::new(guild_id);
     let player = lava
         .get_player_context(gid)
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "No active player for this guild"))?;

@@ -122,64 +122,48 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 /music queue-move    →  bot::commands::music::queue
 ```
 
-**Module layout:**
+**Workspace layout:**
+
+The repo is a Cargo workspace with one binary (`fegod`) and three library crates:
+
+- **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
+- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-discord` for music helper types (`PlayerData`, `LoopMode`, `format_ms`) and the `discord` webhook helper.
+- **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
+- **`fegod`** (root binary) — loads env, creates the Lavalink handle, builds `AppState`, runs `tokio::select! { http_router, bot }`.
+
+Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-discord` ← `fegod-http`; `fegod` depends on all three. No cycles.
 
 ```
-src/
-  main.rs                   — env, AppState, HTTP router, tokio::select!
-  config.rs                 — Config struct loaded from environment variables
-  util/
-    discord.rs              — WebhookMessage/Embed types, color constants, send_webhook
-    github.rs               — GitHub App JWT authentication and issue creation
-    lavalink_events.rs      — Lavalink lifecycle hooks (ready, track_start, track_end, loop logic)
-  (no http::site module — frontend is its own app)
-  bot/
-    mod.rs                  — Data, Error, Context, GithubConfig, LavalinkConfig, build_framework
-    commands/
-      mod.rs                — all() vec
-      help.rs               — /help — command reference embed
-      ping.rs               — /ping — liveness check
-      api_docs.rs           — /api-docs — shows webhook server URL
-      report.rs             — /report bug + /report feature (modal → GitHub issue)
-      test_status.rs        — /test-status — sends a test investigating embed
-      test_resolved.rs      — /test-resolved — sends a test resolved embed
-      music/
-        mod.rs              — /music parent command, subcommand registration
-        play.rs             — /music play — search and queue a track
-        stop.rs             — /music stop — stop playback and leave voice channel
-        controls.rs         — /music pause, resume, skip, loop, shuffle
-        player_info.rs      — /music now, volume, seek (interactive button panel)
-        queue.rs            — /music queue, queue-remove, queue-clear, queue-move (paginated)
-        helpers.rs          — LoopMode, PlayerData, format_ms, progress_bar, join_voice, macros
-  http/
-    mod.rs
-    router.rs               — top-level assembler: merges api and webhook routers
-    api/
-      mod.rs
-      router.rs             — nests health and music under /api
-      health/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — HealthResponse
-        handler.rs          — GET /api/health
-        router.rs           — route registration and OpenAPI fragment
-      music/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — NowPlayingResponse, TrackInfo, LoopModeDto, ActionResponse, ErrorResponse
-        handler.rs          — now_playing, toggle_pause, skip, stop, cycle_loop
-        router.rs           — route registration and OpenAPI fragment
-    webhook/
-      mod.rs
-      router.rs             — merges webhook routes and OpenAPI fragments
-      claude/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — WebhookPayload, Incident, Component, ComponentUpdate, etc.
-        handler.rs          — POST /webhook/claude — builds and forwards Discord embeds
-        router.rs           — route registration and OpenAPI fragment
-      github/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — PrPayload, IssuePayload, GitHubUser, etc.
-        handler.rs          — POST /webhook/github — sig verify, dedup, Discord notify
-        router.rs           — route registration and OpenAPI fragment
+.
+├── Cargo.toml                       — [workspace] + the `fegod` binary
+├── src/main.rs                      — env, AppState, single Router, tokio::select!
+└── crates/
+    ├── fegod-core/src/
+    │   ├── lib.rs
+    │   ├── env.rs                   — load_dotenv, require, optional
+    │   └── logging.rs               — tracing_subscriber init
+    ├── fegod-http/src/
+    │   ├── lib.rs                   — pub fn build_router, api_doc
+    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink)
+    │   ├── config.rs                — HttpConfig::from_env
+    │   ├── api/
+    │   │   ├── mod.rs               — nests health and music under /api
+    │   │   ├── health/{dto,handler,router,mod}.rs
+    │   │   └── music/{dto,handler,router,mod}.rs
+    │   └── webhook/
+    │       ├── claude/{dto,handler,router,mod}.rs
+    │       └── github/{dto,handler,router,mod}.rs
+    └── fegod-discord/src/
+        ├── lib.rs                   — pub fn new_lavalink_handle, start; re-exports PlayerData/LoopMode/format_ms
+        ├── config.rs                — BotConfig::from_env
+        ├── discord.rs               — WebhookMessage/Embed types, colors, send_webhook
+        ├── bot/
+        │   ├── mod.rs               — Data, Error, Context, build_framework, check_channel
+        │   └── commands/            — help, ping, api_docs, report, version, music/...
+        └── util/
+            ├── anthropic.rs         — AI-generated issue titles for /report
+            ├── github.rs            — GitHub App JWT + issue creation
+            └── lavalink_events.rs   — Lavalink lifecycle hooks
 frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-style components + lucide-react)
   public/
     assets/
@@ -207,19 +191,19 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-s
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
 
-1. Create `src/bot/commands/<name>.rs` with the `#[poise::command]` function
+1. Create `crates/fegod-discord/src/bot/commands/<name>/` with `mod.rs` and `handler.rs`
 2. Import `use crate::bot::{check_channel, Context, Error};`
-3. Add `mod <name>;` and `pub use <name>::<name>;` in `src/bot/commands/mod.rs`
+3. Add `mod <name>;` and `pub use <name>::<name>;` in `crates/fegod-discord/src/bot/commands/mod.rs`
 4. Add `<name>()` to the `vec!` in `all()`
 
 **Adding a new status provider** (see [CONTRIBUTING.md §New status provider](CONTRIBUTING.md#new-status-provider)):
 
-1. Create `src/http/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
+1. Create `crates/fegod-http/src/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
 2. `dto.rs` — deserialization types; annotate with `#[derive(Deserialize)]` (add `ToSchema` for OpenAPI)
-3. `handler.rs` — handler function that verifies the request, builds a `WebhookMessage`, and calls `discord::send_webhook`
+3. `handler.rs` — handler function that verifies the request, builds a `fegod_discord::discord::WebhookMessage`, and calls `fegod_discord::discord::send_webhook`
 4. `mod.rs` — `mod dto; mod handler; mod router; pub use router::{routes, ApiDoc};`
 5. `router.rs` — `routes()` returning `Router<AppState>` and `ApiDoc` struct with `#[derive(OpenApi)]`
-6. Register in `src/http/webhook/mod.rs` (`mod <name>;`) and add to `src/http/webhook/router.rs` (`routes()` and `api_doc()`)
+6. Register in `crates/fegod-http/src/webhook/mod.rs` (`mod <name>;`) and merge `<name>::routes()` / `<name>::ApiDoc::openapi()` in `crates/fegod-http/src/webhook/router.rs`
 
 **Two Atlassian event types handled:**
 

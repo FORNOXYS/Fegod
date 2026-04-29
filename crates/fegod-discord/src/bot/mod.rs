@@ -6,17 +6,17 @@ use poise::serenity_prelude as serenity;
 use songbird::SerenityInit;
 use std::sync::{Arc, OnceLock};
 
-pub(crate) struct GithubConfig {
-    pub(crate) app_id: Option<String>,
-    pub(crate) private_key: Option<String>,
-    pub(crate) repo: Option<String>,
+pub struct GithubConfig {
+    pub app_id: Option<String>,
+    pub private_key: Option<String>,
+    pub repo: Option<String>,
 }
 
-pub(crate) struct LavalinkConfig {
-    pub(crate) host: Option<String>,
-    pub(crate) password: Option<String>,
+pub struct LavalinkConfig {
+    pub host: Option<String>,
+    pub password: Option<String>,
     /// Shared handle populated once the client connects, used by the HTTP layer.
-    pub(crate) handle: Arc<OnceLock<LavalinkClient>>,
+    pub handle: Arc<OnceLock<LavalinkClient>>,
 }
 
 pub struct Data {

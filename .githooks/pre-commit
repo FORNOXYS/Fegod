@@ -10,7 +10,7 @@ if echo "$STAGED" | grep -qE '\.rs$|^Cargo\.(toml|lock)$|^clippy\.toml$|^rustfmt
   git add -u
 
   echo ">>> cargo clippy"
-  cargo clippy --all-targets -- -D warnings
+  cargo clippy --workspace --all-targets -- -D warnings
 fi
 
 # ── Frontend ────────────────────────────────────────────────────────────────────

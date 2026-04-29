@@ -1,6 +1,6 @@
 use super::dto::{BugModal, FeatureModal};
-use crate::anthropic;
 use crate::bot::{check_channel, Data, Error};
+use crate::util::anthropic;
 
 type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
@@ -126,7 +126,7 @@ async fn create_github_issue(
         return Ok(None);
     };
 
-    let url = crate::github::create_issue(
+    let url = crate::util::github::create_issue(
         &data.http_client,
         app_id,
         private_key,

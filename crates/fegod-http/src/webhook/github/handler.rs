@@ -8,7 +8,8 @@ use super::dto::{
     CreatePayload, DeletePayload, ForkPayload, IssuePayload, PrPayload, PullRequestReviewPayload,
     PushPayload, ReleasePayload, WatchPayload,
 };
-use crate::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
+use fegod_discord::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
+
 use crate::AppState;
 
 const DELIVERY_TTL: Duration = Duration::from_secs(60);
@@ -154,7 +155,8 @@ pub(super) async fn handle_github_webhook(
     tracing::info!("Forwarding GitHub {} event to Discord webhook", event_type);
     tracing::debug!("Embed count: {}", message.embeds.len());
 
-    if let Err(e) = crate::discord::send_webhook(&state.client, webhook_url, &message).await {
+    if let Err(e) = fegod_discord::discord::send_webhook(&state.client, webhook_url, &message).await
+    {
         tracing::error!("Failed to send GitHub status Discord notification: {}", e);
         return StatusCode::INTERNAL_SERVER_ERROR;
     }

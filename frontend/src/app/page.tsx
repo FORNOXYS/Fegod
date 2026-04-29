@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardCap } from '@/components/ui/card'
 import { SiteFooter } from '@/components/site-footer'
+import { version as frontendVersion } from '../../package.json'
 
 const FEATURES = [
   {
@@ -37,13 +38,13 @@ const FEATURES = [
 ]
 
 export default function HomePage() {
-  const [version, setVersion] = useState<string>('...')
+  const [backendVersion, setBackendVersion] = useState<string>('...')
 
   useEffect(() => {
     fetch('/api/health')
       .then((r) => r.json())
-      .then((d) => setVersion(d.version as string))
-      .catch(() => setVersion('?'))
+      .then((d) => setBackendVersion(d.version as string))
+      .catch(() => setBackendVersion('?'))
   }, [])
 
   return (
@@ -62,10 +63,16 @@ export default function HomePage() {
               <h1 className="font-syne text-[1.8rem] font-extrabold text-text1 tracking-tight leading-tight">
                 Fegod Discord Bot
               </h1>
-              <Badge variant="version" className="mt-2 mb-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
-                v{version}
-              </Badge>
+              <div className="flex items-center justify-center gap-1.5 mt-2 mb-4">
+                <Badge variant="version">
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
+                  frontend v{frontendVersion}
+                </Badge>
+                <Badge variant="version">
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
+                  backend v{backendVersion}
+                </Badge>
+              </div>
               <p className="text-[0.88rem] leading-relaxed text-text2">
                 A Discord bot and webhook gateway for FORNOXYS —<br />
                 slash commands, status alerts, music, and a REST API.

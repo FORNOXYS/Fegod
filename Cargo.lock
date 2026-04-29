@@ -681,14 +681,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6"
 
 [[package]]
-name = "fegod-discord-bot"
+name = "fegod"
+version = "4.5.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "fegod-core",
+ "fegod-discord",
+ "fegod-http",
+ "reqwest",
+ "tokio",
+ "tower-http 0.5.2",
+ "tracing",
+ "utoipa",
+ "utoipa-redoc",
+]
+
+[[package]]
+name = "fegod-core"
+version = "4.5.0"
+dependencies = [
+ "dotenvy",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "fegod-discord"
 version = "4.5.0"
 dependencies = [
  "anyhow",
  "axum",
  "chrono",
- "dotenvy",
- "hmac",
+ "fegod-core",
  "jsonwebtoken",
  "lavalink-rs",
  "poise",
@@ -696,14 +720,31 @@ dependencies = [
  "serde",
  "serde_json",
  "serenity",
- "sha2",
  "songbird",
  "tokio",
- "tower-http 0.5.2",
  "tracing",
- "tracing-subscriber",
  "utoipa",
- "utoipa-redoc",
+]
+
+[[package]]
+name = "fegod-http"
+version = "4.5.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "fegod-core",
+ "fegod-discord",
+ "hmac",
+ "lavalink-rs",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serenity",
+ "sha2",
+ "tokio",
+ "tracing",
+ "utoipa",
 ]
 
 [[package]]

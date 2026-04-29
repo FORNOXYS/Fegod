@@ -1,58 +1,61 @@
-mod bot;
-mod config;
-mod http;
-mod util;
-
-pub(crate) use util::anthropic;
-pub(crate) use util::discord;
-pub(crate) use util::github;
-
-use lavalink_rs::prelude::LavalinkClient;
-use poise::serenity_prelude as serenity;
+use axum::Router;
+use fegod_core::{env, logging};
+use fegod_discord::BotConfig;
+use fegod_http::{AppState as HttpState, HttpConfig};
 use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
 use tower_http::trace::TraceLayer;
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+use utoipa::OpenApi;
+use utoipa_redoc::{Redoc, Servable};
 
-#[derive(Clone)]
-pub(crate) struct AppState {
-    pub(crate) client: Client,
-    pub(crate) claude_status_webhook_url: String,
-    /// Discord webhook URL for the GitHub status channel.
-    pub(crate) github_webhook_url: Option<String>,
-    /// Secret for verifying X-Hub-Signature-256 from GitHub.
-    pub(crate) github_webhook_secret: Option<String>,
-    /// Tracks recently-seen X-GitHub-Delivery IDs to drop duplicate deliveries.
-    pub(crate) seen_deliveries: Arc<Mutex<HashMap<String, Instant>>>,
-    /// Lavalink client — set once after the bot connects; None until then.
-    pub(crate) lavalink: Arc<OnceLock<LavalinkClient>>,
-}
+#[derive(OpenApi)]
+#[openapi(info(
+    title = "Fegod",
+    version = "0.0.0",
+    description = "Discord bot and webhook gateway for FORNOXYS.",
+    contact(name = "FORNOXYS", url = "https://github.com/FORNOXYS/Fegod")
+))]
+struct ApiDoc;
 
 #[tokio::main]
 async fn main() {
-    dotenvy::dotenv().ok();
-    init_tracing();
+    env::load_dotenv();
+    logging::init("fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug");
 
-    let cfg = config::Config::from_env();
-    cfg.log_startup();
+    let port: u16 = env::optional("PORT")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8080);
+    let public_url_default = format!("http://localhost:{port}");
+
+    let http_cfg = HttpConfig::from_env();
+    let bot_cfg = BotConfig::from_env(&public_url_default);
+
+    log_startup(&http_cfg, &bot_cfg, port);
 
     let http_client = Client::new();
-    let lavalink_handle: Arc<OnceLock<LavalinkClient>> = Arc::new(OnceLock::new());
-    let state = AppState {
+    let lavalink_handle = fegod_discord::new_lavalink_handle();
+
+    let http_state = HttpState {
         client: http_client.clone(),
-        claude_status_webhook_url: cfg.claude_status_webhook_url.clone(),
-        github_webhook_url: cfg.github_webhook_url,
-        github_webhook_secret: cfg.github_webhook_secret,
+        claude_status_webhook_url: http_cfg.claude_status_webhook_url,
+        github_webhook_url: http_cfg.github_webhook_url,
+        github_webhook_secret: http_cfg.github_webhook_secret,
         seen_deliveries: Arc::new(Mutex::new(HashMap::new())),
         lavalink: Arc::clone(&lavalink_handle),
     };
 
-    let app = http::router::build(state).layer(TraceLayer::new_for_http());
-    let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
+    let mut api_doc = ApiDoc::openapi();
+    api_doc.info.version = env!("CARGO_PKG_VERSION").to_string();
+    api_doc.merge(fegod_http::api_doc());
 
+    let app = Router::new()
+        .merge(Redoc::with_url("/api/redoc", api_doc))
+        .merge(fegod_http::build_router(http_state))
+        .layer(TraceLayer::new_for_http());
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("HTTP server listening on http://{}", addr);
     tracing::info!("ReDoc UI available at http://{}/api/redoc", addr);
 
@@ -62,25 +65,7 @@ async fn main() {
     });
 
     let bot_task = tokio::spawn(async move {
-        if let Err(e) = bot::build_framework(
-            http_client,
-            cfg.public_url,
-            cfg.bot_token,
-            cfg.channel_id.map(serenity::ChannelId::new),
-            bot::GithubConfig {
-                app_id: cfg.github_app_id,
-                private_key: cfg.github_private_key,
-                repo: cfg.github_repo,
-            },
-            bot::LavalinkConfig {
-                host: cfg.lavalink_host,
-                password: cfg.lavalink_password,
-                handle: lavalink_handle,
-            },
-            cfg.anthropic_api_key,
-        )
-        .await
-        {
+        if let Err(e) = fegod_discord::start(http_client, bot_cfg, lavalink_handle).await {
             tracing::error!("Discord bot error: {}", e);
         }
     });
@@ -91,12 +76,41 @@ async fn main() {
     }
 }
 
-fn init_tracing() {
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "fegod_discord_bot=info,tower_http=debug".into()),
-        )
-        .with(tracing_subscriber::fmt::layer().with_ansi(false))
-        .init();
+fn log_startup(http: &HttpConfig, bot: &BotConfig, port: u16) {
+    tracing::info!("HTTP server port     : {}", port);
+    tracing::info!("Public URL           : {}", bot.public_url);
+
+    match bot.channel_id {
+        Some(id) => tracing::info!("Bot channel          : {}", id),
+        None => tracing::info!("Bot channel          : unrestricted"),
+    }
+
+    match (&bot.github_app_id, &bot.github_repo) {
+        (Some(app_id), Some(repo)) => {
+            tracing::info!("GitHub App           : app {} → {}", app_id, repo)
+        }
+        _ => tracing::info!("GitHub App           : disabled"),
+    }
+
+    match &http.github_webhook_url {
+        Some(_) => tracing::info!(
+            "GitHub status channel: configured (secret: {})",
+            if http.github_webhook_secret.is_some() {
+                "yes"
+            } else {
+                "no"
+            }
+        ),
+        None => tracing::info!("GitHub status channel: disabled"),
+    }
+
+    match &bot.lavalink_host {
+        Some(host) => tracing::info!("Lavalink             : {}", host),
+        None => tracing::info!("Lavalink             : disabled"),
+    }
+
+    match &bot.anthropic_api_key {
+        Some(_) => tracing::info!("Anthropic AI titles  : enabled"),
+        None => tracing::info!("Anthropic AI titles  : disabled (ANTHROPIC_API_KEY not set)"),
+    }
 }

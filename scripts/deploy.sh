@@ -11,8 +11,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVICE_NAME="fegod-discord-bot"
+SERVICE_NAME="fegod"
 SERVICE_FILE="$REPO_ROOT/$SERVICE_NAME.service"
+BINARY_NAME="fegod"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
@@ -75,8 +76,8 @@ fi
 # ── build backend ───────────────────────────────────────────────────────────────
 if [[ "$DO_BACKEND" == true ]]; then
     step "Building release binary"
-    cargo build --release
-    echo "    Binary: $REPO_ROOT/target/release/$SERVICE_NAME"
+    cargo build --release --workspace
+    echo "    Binary: $REPO_ROOT/target/release/$BINARY_NAME"
 fi
 
 # ── install service ─────────────────────────────────────────────────────────────

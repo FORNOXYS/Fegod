@@ -1,7 +1,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::bot::commands::music::helpers::LoopMode;
+use fegod_discord::LoopMode;
 
 #[derive(Serialize, ToSchema)]
 pub struct TrackInfo {
