@@ -11,6 +11,9 @@ cd "$SCRIPT_DIR"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
+# Idempotent — ensures pre-commit hook is wired up for any contributor.
+[[ -x ./scripts/setup.sh ]] && ./scripts/setup.sh >/dev/null
+
 # ── parse args ──────────────────────────────────────────────────────────────────
 SCOPE="full"   # full | frontend | backend
 for arg in "$@"; do

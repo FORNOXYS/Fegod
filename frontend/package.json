@@ -7,8 +7,7 @@
       "build": "next build",
       "start": "next start",
       "lint": "eslint .",
-      "typecheck": "tsc --noEmit",
-      "prepare": "cd .. && husky"
+      "typecheck": "tsc --noEmit"
    },
    "dependencies": {
       "@radix-ui/react-slot": "^1.1.1",
@@ -28,7 +27,6 @@
       "eslint": "^9",
       "@eslint/eslintrc": "^3.2.0",
       "eslint-config-next": "^15.0.0",
-      "husky": "^9.1.7",
       "lint-staged": "^15.2.10",
       "postcss": "^8.5.0",
       "tailwindcss": "^3.4.0",

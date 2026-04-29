@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # One-command deploy: pull → build → (install service) → restart
-# Usage:
-#   ./deploy.sh                          — full deploy (pull, frontend + backend, restart)
-#   ./deploy.sh --frontend-only          — pull, rebuild frontend only (no service restart)
-#   ./deploy.sh --backend-only           — pull, rebuild Rust binary, restart service
-#   ./deploy.sh --install                — full deploy + (re)install systemd service
-#   ./deploy.sh v1.2.0                   — checkout tag, full deploy
-#   ./deploy.sh v1.2.0 --frontend-only   — checkout tag, frontend-only deploy
-#   ./deploy.sh v1.2.0 --install         — checkout tag, full deploy + service install
+# Usage (run from repo root):
+#   ./scripts/deploy.sh                          — full deploy (pull, frontend + backend, restart)
+#   ./scripts/deploy.sh --frontend-only          — pull, rebuild frontend only (no service restart)
+#   ./scripts/deploy.sh --backend-only           — pull, rebuild Rust binary, restart service
+#   ./scripts/deploy.sh --install                — full deploy + (re)install systemd service
+#   ./scripts/deploy.sh v1.2.0                   — checkout tag, full deploy
+#   ./scripts/deploy.sh v1.2.0 --frontend-only   — checkout tag, frontend-only deploy
+#   ./scripts/deploy.sh v1.2.0 --install         — checkout tag, full deploy + service install
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICE_NAME="fegod-discord-bot"
-SERVICE_FILE="$SCRIPT_DIR/$SERVICE_NAME.service"
+SERVICE_FILE="$REPO_ROOT/$SERVICE_NAME.service"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
@@ -42,7 +42,7 @@ if [[ "$INSTALL_SERVICE" == true && "$DO_BACKEND" == false ]]; then
     die "--install cannot be combined with --frontend-only (service is backend-only)."
 fi
 
-cd "$SCRIPT_DIR"
+cd "$REPO_ROOT"
 
 # ── pre-flight ──────────────────────────────────────────────────────────────────
 if [[ "$DO_BACKEND" == true ]]; then
@@ -68,15 +68,15 @@ fi
 # ── build frontend ──────────────────────────────────────────────────────────────
 if [[ "$DO_FRONTEND" == true ]]; then
     step "Building frontend (Next.js)"
-    (cd "$SCRIPT_DIR/frontend" && bun install && bun run build)
-    echo "    Static output: $SCRIPT_DIR/frontend/out"
+    (cd "$REPO_ROOT/frontend" && bun install && bun run build)
+    echo "    Static output: $REPO_ROOT/frontend/out"
 fi
 
 # ── build backend ───────────────────────────────────────────────────────────────
 if [[ "$DO_BACKEND" == true ]]; then
     step "Building release binary"
     cargo build --release
-    echo "    Binary: $SCRIPT_DIR/target/release/$SERVICE_NAME"
+    echo "    Binary: $REPO_ROOT/target/release/$SERVICE_NAME"
 fi
 
 # ── install service ─────────────────────────────────────────────────────────────

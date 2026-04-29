@@ -6,12 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First-time setup
 
-After cloning, install frontend deps — this triggers husky's `prepare` script
-which sets `core.hooksPath` to `.husky/` and activates the pre-commit hook
-(Rust `fmt` + `clippy`, plus frontend ESLint + `tsc --noEmit`):
+After cloning, run `./scripts/setup.sh` — it points git at `.githooks/` so
+the pre-commit hook activates (Rust `fmt` + `clippy`, plus frontend ESLint +
+`tsc --noEmit` when frontend files are staged). `dev.sh` invokes it
+idempotently, so anyone who starts via `./dev.sh` gets it for free.
 
 ```bash
-cd frontend && bun install
+./scripts/setup.sh            # one-time: wire up pre-commit hooks
+cd frontend && bun install    # install frontend deps if you'll touch the UI
 ```
 
 ## Commands
@@ -35,11 +37,11 @@ bun run typecheck
 bun run lint
 
 # ── Deploy (on server) ─────────────────────────────────────────
-./deploy.sh --install          # first time — installs systemd service (full deploy)
-./deploy.sh                    # full: pull, build frontend + backend, restart
-./deploy.sh --frontend-only    # frontend only — no service restart
-./deploy.sh --backend-only     # backend only — skip frontend build
-./deploy.sh v1.2.0             # checkout tag, full deploy
+./scripts/deploy.sh --install          # first time — installs systemd service (full deploy)
+./scripts/deploy.sh                    # full: pull, build frontend + backend, restart
+./scripts/deploy.sh --frontend-only    # frontend only — no service restart
+./scripts/deploy.sh --backend-only     # backend only — skip frontend build
+./scripts/deploy.sh v1.2.0             # checkout tag, full deploy
 ```
 
 **Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes, and `/api/*` + `/webhook/*` are proxied to the Rust binary on `:8080`. Override the proxy target with `BACKEND_URL=http://...` in `frontend/.env`.

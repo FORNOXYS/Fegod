@@ -31,7 +31,10 @@ Thank you for your interest in contributing. This guide covers the development w
 git clone https://github.com/FORNOXYS/Fegod-Discord-bot.git
 cd Fegod-Discord-bot
 
-# Activate pre-commit hooks (required) — husky's prepare script wires up .husky/
+# Activate pre-commit hooks (required) — points git at .githooks/
+./scripts/setup.sh
+
+# Frontend deps (required only if you'll touch the UI)
 cd frontend && bun install && cd ..
 
 # Configure environment
@@ -104,7 +107,7 @@ main ─────────────────────────
    git tag vX.Y.Z
    git push origin release --tags
    ```
-4. Deploy from `release` using `./deploy.sh`.
+4. Deploy from `release` using `./scripts/deploy.sh`.
 
 ### Versioning
 

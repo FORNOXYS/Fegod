@@ -88,14 +88,14 @@ Discord channel → **Edit Channel** → **Integrations** → **Webhooks** → *
 First-time (installs the systemd service):
 
 ```bash
-chmod +x deploy.sh
-./deploy.sh --install
+chmod +x scripts/deploy.sh
+./scripts/deploy.sh --install
 ```
 
 Subsequent deploys (pull → build → restart):
 
 ```bash
-./deploy.sh
+./scripts/deploy.sh
 ```
 
 **5. Register the webhook on Statuspage**
