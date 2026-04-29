@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   ...(isDev && {
+    allowedDevOrigins: ["127.0.0.1", "localhost"],
+  }),
+  ...(isDev && {
     async rewrites() {
       return [
         { source: "/api/:path*", destination: `${backendUrl}/api/:path*` },
