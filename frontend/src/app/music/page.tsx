@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pause, Play, Repeat, SkipForward, Square } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,10 @@ import { CardBody, CardCap } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SiteFooter } from "@/components/site-footer";
 import { cn } from "@/lib/utils";
+import {
+  useGetNowPlayingQuery,
+  useMusicActionMutation,
+} from "@/services/endpoints/music-endpoints";
 
 function escHtml(str: string) {
   return str
@@ -20,40 +24,28 @@ function escHtml(str: string) {
 export default function MusicPage() {
   const [inputValue, setInputValue] = useState("");
   const [guildId, setGuildId] = useState<string | null>(null);
-  const [data, setData] = useState<NowPlayingData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-  const poll = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/music/${id}/now-playing`);
-      if (!res.ok) {
-        setError(`Server error ${res.status}`);
-        return;
-      }
-      setError(null);
-      setData(await res.json());
-    } catch {
-      setError("Could not reach the bot server.");
-    }
-  }, []);
+  const { data, error: queryError } = useGetNowPlayingQuery(guildId ?? "", {
+    skip: guildId === null,
+    pollingInterval: 3000,
+  });
+
+  const [musicAction, { error: actionError }] = useMusicActionMutation();
 
   const connect = useCallback(
     (id?: string) => {
       const raw = (id ?? inputValue).trim();
       if (!raw) return;
       if (!/^\d+$/.test(raw)) {
-        setError("Guild ID must be a number.");
+        setValidationError("Guild ID must be a number.");
         return;
       }
-      if (timerRef.current) clearInterval(timerRef.current);
       localStorage.setItem("fegod_guild_id", raw);
       setGuildId(raw);
-      setError(null);
-      poll(raw);
-      timerRef.current = setInterval(() => poll(raw), 3000);
+      setValidationError(null);
     },
-    [inputValue, poll],
+    [inputValue],
   );
 
   useEffect(() => {
@@ -63,32 +55,35 @@ export default function MusicPage() {
       setInputValue(saved);
       connect(saved);
     }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
     // run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const action = async (type: "pause" | "skip" | "stop" | "loop") => {
+  const action = (type: MusicAction) => {
     if (!guildId) return;
-    try {
-      const res = await fetch(`/api/music/${guildId}/${type}`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setError(
-          (body as { error?: string }).error ?? `Action failed (${res.status})`,
-        );
-        return;
-      }
-      setError(null);
-      await poll(guildId);
-    } catch {
-      setError("Request failed.");
-    }
+    musicAction({ guildId, action: type });
   };
+
+  let error: string | null = null;
+  if (validationError) {
+    error = validationError;
+  } else if (queryError) {
+    error =
+      "status" in queryError && typeof queryError.status === "number"
+        ? `Server error ${queryError.status}`
+        : "Could not reach the bot server.";
+  } else if (actionError) {
+    if ("data" in actionError) {
+      const body = actionError.data as { error?: string } | undefined;
+      if (body?.error) error = body.error;
+    }
+    if (!error) {
+      error =
+        "status" in actionError && typeof actionError.status === "number"
+          ? `Action failed (${actionError.status})`
+          : "Request failed.";
+    }
+  }
 
   const playing = !!data?.playing && !data?.paused;
   const paused = !!data?.playing && !!data?.paused;

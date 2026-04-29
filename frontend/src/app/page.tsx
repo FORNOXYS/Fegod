@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -15,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardCap } from "@/components/ui/card";
 import { SiteFooter } from "@/components/site-footer";
+import { useGetHealthQuery } from "@/services/endpoints/health-endpoints";
 import { version as frontendVersion } from "../../package.json";
 
 const FEATURES = [
@@ -46,14 +46,8 @@ const FEATURES = [
 ];
 
 export default function HomePage() {
-  const [backendVersion, setBackendVersion] = useState<string>("...");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((d) => setBackendVersion(d.version as string))
-      .catch(() => setBackendVersion("?"));
-  }, []);
+  const { data: health, isError: healthError } = useGetHealthQuery();
+  const backendVersion = healthError ? "?" : (health?.version ?? "...");
 
   return (
     <main className="min-h-screen flex items-center justify-center px-4 py-8">
