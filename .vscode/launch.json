@@ -11,6 +11,28 @@
          "envFile": "${workspaceFolder}/.env",
          "terminal": "integrated",
          "preLaunchTask": "cargo build (debug)"
+      },
+      {
+         "type": "node",
+         "request": "launch",
+         "name": "Frontend dev (Next.js)",
+         "cwd": "${workspaceFolder}/frontend",
+         "runtimeExecutable": "bun",
+         "runtimeArgs": [
+            "run",
+            "dev"
+         ],
+         "console": "integratedTerminal"
+      }
+   ],
+   "compounds": [
+      {
+         "name": "Backend + Frontend (debug)",
+         "configurations": [
+            "Debug fegod-discord-bot (CodeLLDB)",
+            "Frontend dev (Next.js)"
+         ],
+         "stopAll": true
       }
    ]
 }

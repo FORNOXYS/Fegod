@@ -2,6 +2,21 @@ name: Deploy on Release
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Deploy scope"
+        type: choice
+        required: true
+        default: full
+        options:
+          - full
+          - frontend
+          - backend
+      ref:
+        description: "Tag or branch to deploy (defaults to current HEAD)"
+        type: string
+        required: false
+        default: ""
   release:
     types: [published]
 
@@ -18,6 +33,23 @@ jobs:
         working-directory: /home/ubuntu/Fegod-Discord-bot
         run: chmod +x ./deploy.sh
 
-      - name: Deploy ${{ github.event.release.tag_name }}
+      - name: Resolve deploy args
+        id: args
+        run: |
+          # release event → full deploy at the published tag
+          # workflow_dispatch → use scope + optional ref input
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            echo "ref=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=${{ github.event.inputs.ref }}" >> "$GITHUB_OUTPUT"
+            case "${{ github.event.inputs.scope }}" in
+              frontend) echo "flag=--frontend-only" >> "$GITHUB_OUTPUT" ;;
+              backend)  echo "flag=--backend-only"  >> "$GITHUB_OUTPUT" ;;
+              *)        echo "flag=" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+      - name: Deploy ${{ steps.args.outputs.ref || 'HEAD' }} ${{ steps.args.outputs.flag }}
         working-directory: /home/ubuntu/Fegod-Discord-bot
-        run: ./deploy.sh ${{ github.event.release.tag_name }}
+        run: ./deploy.sh ${{ steps.args.outputs.ref }} ${{ steps.args.outputs.flag }}

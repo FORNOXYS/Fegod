@@ -64,6 +64,74 @@
             "reveal": "always",
             "panel": "dedicated"
          }
+      },
+      {
+         "label": "frontend dev",
+         "type": "shell",
+         "command": "bun run dev",
+         "options": {
+            "cwd": "${workspaceFolder}/frontend",
+            "shell": {
+               "executable": "/bin/zsh",
+               "args": [
+                  "-l",
+                  "-c"
+               ]
+            }
+         },
+         "windows": {
+            "options": {
+               "shell": {
+                  "executable": "cmd.exe",
+                  "args": [
+                     "/C"
+                  ]
+               }
+            }
+         },
+         "problemMatcher": [],
+         "isBackground": true,
+         "presentation": {
+            "reveal": "always",
+            "panel": "dedicated",
+            "group": "dev"
+         }
+      },
+      {
+         "label": "frontend build",
+         "type": "shell",
+         "command": "bun install && bun run build",
+         "options": {
+            "cwd": "${workspaceFolder}/frontend",
+            "shell": {
+               "executable": "/bin/zsh",
+               "args": [
+                  "-l",
+                  "-c"
+               ]
+            }
+         },
+         "windows": {
+            "options": {
+               "shell": {
+                  "executable": "cmd.exe",
+                  "args": [
+                     "/C"
+                  ]
+               }
+            }
+         },
+         "problemMatcher": [],
+         "group": "build"
+      },
+      {
+         "label": "dev (backend + frontend)",
+         "dependsOn": [
+            "cargo run",
+            "frontend dev"
+         ],
+         "dependsOrder": "parallel",
+         "problemMatcher": []
       }
    ]
 }

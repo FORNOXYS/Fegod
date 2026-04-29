@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # One-command deploy: pull → build → (install service) → restart
 # Usage:
-#   ./deploy.sh                  — pull latest, build, restart service
-#   ./deploy.sh --install        — also (re)install the systemd service file
-#   ./deploy.sh v1.2.0           — checkout a specific tag, build, restart
-#   ./deploy.sh v1.2.0 --install — tag + install service
+#   ./deploy.sh                          — full deploy (pull, frontend + backend, restart)
+#   ./deploy.sh --frontend-only          — pull, rebuild frontend only (no service restart)
+#   ./deploy.sh --backend-only           — pull, rebuild Rust binary, restart service
+#   ./deploy.sh --install                — full deploy + (re)install systemd service
+#   ./deploy.sh v1.2.0                   — checkout tag, full deploy
+#   ./deploy.sh v1.2.0 --frontend-only   — checkout tag, frontend-only deploy
+#   ./deploy.sh v1.2.0 --install         — checkout tag, full deploy + service install
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,21 +19,40 @@ step() { echo; echo "==> $*"; }
 
 # ── parse args ──────────────────────────────────────────────────────────────────
 INSTALL_SERVICE=false
+SCOPE="full"   # full | frontend | backend
 TAG=""
 for arg in "$@"; do
     case "$arg" in
-        --install) INSTALL_SERVICE=true ;;
-        --*)       die "Unknown flag: $arg" ;;
-        *)         [[ -z "$TAG" ]] && TAG="$arg" || die "Unexpected argument: $arg" ;;
+        --install)        INSTALL_SERVICE=true ;;
+        --frontend-only)  SCOPE="frontend" ;;
+        --backend-only)   SCOPE="backend" ;;
+        --*)              die "Unknown flag: $arg" ;;
+        *)                [[ -z "$TAG" ]] && TAG="$arg" || die "Unexpected argument: $arg" ;;
     esac
 done
+
+# Derive flags from scope so each step reads naturally (`if frontend:` not `if scope != backend:`)
+case "$SCOPE" in
+    full)     DO_FRONTEND=true;  DO_BACKEND=true  ;;
+    frontend) DO_FRONTEND=true;  DO_BACKEND=false ;;
+    backend)  DO_FRONTEND=false; DO_BACKEND=true  ;;
+esac
+
+if [[ "$INSTALL_SERVICE" == true && "$DO_BACKEND" == false ]]; then
+    die "--install cannot be combined with --frontend-only (service is backend-only)."
+fi
 
 cd "$SCRIPT_DIR"
 
 # ── pre-flight ──────────────────────────────────────────────────────────────────
-[[ -f .env ]] || die ".env not found — copy .env.example and fill in your values."
-command -v cargo >/dev/null || die "cargo not found — install Rust first."
-command -v bun   >/dev/null || die "bun not found — install Bun first (https://bun.sh)."
+if [[ "$DO_BACKEND" == true ]]; then
+    [[ -f .env ]] || die "Backend .env not found — copy .env.example and fill in your values."
+    command -v cargo >/dev/null || die "cargo not found — install Rust first."
+fi
+if [[ "$DO_FRONTEND" == true ]]; then
+    [[ -f frontend/.env ]] || die "frontend/.env not found — copy frontend/.env.example to frontend/.env."
+    command -v bun >/dev/null || die "bun not found — install Bun first (https://bun.sh)."
+fi
 
 # ── fetch & checkout ────────────────────────────────────────────────────────────
 if [[ -n "$TAG" ]]; then
@@ -44,16 +66,20 @@ else
 fi
 
 # ── build frontend ──────────────────────────────────────────────────────────────
-step "Building frontend (Next.js)"
-(cd "$SCRIPT_DIR/frontend" && bun install && bun run build)
-echo "    Static output: $SCRIPT_DIR/frontend/out"
+if [[ "$DO_FRONTEND" == true ]]; then
+    step "Building frontend (Next.js)"
+    (cd "$SCRIPT_DIR/frontend" && bun install && bun run build)
+    echo "    Static output: $SCRIPT_DIR/frontend/out"
+fi
 
-# ── build ───────────────────────────────────────────────────────────────────────
-step "Building release binary"
-cargo build --release
-echo "    Binary: $SCRIPT_DIR/target/release/$SERVICE_NAME"
+# ── build backend ───────────────────────────────────────────────────────────────
+if [[ "$DO_BACKEND" == true ]]; then
+    step "Building release binary"
+    cargo build --release
+    echo "    Binary: $SCRIPT_DIR/target/release/$SERVICE_NAME"
+fi
 
-# ── install service (first deploy or --install) ─────────────────────────────────
+# ── install service ─────────────────────────────────────────────────────────────
 if [[ "$INSTALL_SERVICE" == true ]]; then
     step "Installing systemd service"
     [[ -f "$SERVICE_FILE" ]] || die "$SERVICE_FILE not found."
@@ -63,21 +89,26 @@ if [[ "$INSTALL_SERVICE" == true ]]; then
     echo "    Service installed and enabled."
 fi
 
-# ── restart ──────────────────────────────────────────────────────────────────────
-step "Restarting service"
-if systemctl is-active --quiet "$SERVICE_NAME"; then
-    sudo systemctl restart "$SERVICE_NAME"
-else
-    sudo systemctl start "$SERVICE_NAME"
-fi
+# ── restart service ─────────────────────────────────────────────────────────────
+if [[ "$DO_BACKEND" == true ]]; then
+    step "Restarting service"
+    if systemctl is-active --quiet "$SERVICE_NAME"; then
+        sudo systemctl restart "$SERVICE_NAME"
+    else
+        sudo systemctl start "$SERVICE_NAME"
+    fi
 
-sleep 1
-if systemctl is-active --quiet "$SERVICE_NAME"; then
-    echo "    $SERVICE_NAME is running."
-    echo
-    echo "    Logs: sudo journalctl -u $SERVICE_NAME -f"
+    sleep 1
+    if systemctl is-active --quiet "$SERVICE_NAME"; then
+        echo "    $SERVICE_NAME is running."
+        echo
+        echo "    Logs: sudo journalctl -u $SERVICE_NAME -f"
+    else
+        echo "    WARNING: service did not start cleanly."
+        sudo journalctl -u "$SERVICE_NAME" -n 30 --no-pager
+        exit 1
+    fi
 else
-    echo "    WARNING: service did not start cleanly."
-    sudo journalctl -u "$SERVICE_NAME" -n 30 --no-pager
-    exit 1
+    step "Frontend-only deploy complete"
+    echo "    Reload nginx if cache headers changed: sudo systemctl reload nginx"
 fi

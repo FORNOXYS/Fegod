@@ -4,6 +4,7 @@
       "chrono",
       "codegen",
       "dotenvy",
+      "esac",
       "fegod",
       "hmac",
       "jsonwebtoken",

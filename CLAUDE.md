@@ -17,33 +17,41 @@ cd frontend && bun install
 ## Commands
 
 ```bash
-# Build
+# ── Backend (Rust) ─────────────────────────────────────────────
 cargo build
 cargo build --release
-
-# Run (requires .env)
-cargo run
-
-# Check without producing a binary (fast)
-cargo check
-
-# Lint (pre-commit runs with -D warnings)
-cargo clippy --all-targets -- -D warnings
-
-# Format check / apply
+cargo run                                     # requires .env, listens on :8080
+cargo check                                   # fast type-check
+cargo clippy --all-targets -- -D warnings     # pre-commit runs this
 cargo fmt --all -- --check
 cargo fmt --all
 
-# Deploy (on server)
-./deploy.sh --install   # first time — installs systemd service
-./deploy.sh             # subsequent — pull, build, restart
+# ── Frontend (Next.js) ─────────────────────────────────────────
+cd frontend
+bun install
+bun run dev          # :3000, hot reload, /api & /webhook proxied to :8080
+bun run build        # static export → frontend/out/
+bun run typecheck
+bun run lint
+
+# ── Deploy (on server) ─────────────────────────────────────────
+./deploy.sh --install          # first time — installs systemd service (full deploy)
+./deploy.sh                    # full: pull, build frontend + backend, restart
+./deploy.sh --frontend-only    # frontend only — no service restart
+./deploy.sh --backend-only     # backend only — skip frontend build
+./deploy.sh v1.2.0             # checkout tag, full deploy
 ```
 
-To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` with an Atlassian Statuspage JSON body.
+**Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes, and `/api/*` + `/webhook/*` are proxied to the Rust binary on `:8080`. Override the proxy target with `BACKEND_URL=http://...` in `frontend/.env`.
+
+To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` (direct) or `http://localhost:3000/webhook/claude` (via Next.js proxy) with an Atlassian Statuspage JSON body.
 
 ## Environment
 
-Copy `.env.example` to `.env` before running:
+The repo has two env files: backend at `.env` (required) and frontend at `frontend/.env` (required for builds, contents may be near-empty). Copy each `.env.example` to `.env` before running.
+
+### Backend (`.env`)
+
 
 | Variable                            | Required | Default                                   | Description                                                   |
 | ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
@@ -62,22 +70,24 @@ Copy `.env.example` to `.env` before running:
 | `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
 | `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
 
+### Frontend (`frontend/.env`)
+
+| Variable           | Required | Default                  | Description                                                              |
+| ------------------ | -------- | ------------------------ | ------------------------------------------------------------------------ |
+| `BACKEND_URL`      | No       | `http://localhost:8080`  | Where `next dev` proxies `/api/*` and `/webhook/*`. Dev-only.            |
+| `NEXT_PUBLIC_*`    | No       | —                        | Any browser-exposed vars (analytics keys, etc.). Baked in at build time. |
+
 ## Architecture
+
+The Rust binary is a **pure API + webhook server** (no HTML). The frontend is an independent Next.js app, served by nginx in production and by `next dev` locally. The two are fully decoupled — neither needs the other to build or run.
 
 The binary runs two concurrent tasks via `tokio::select!`:
 
-1. **HTTP server** (axum) — serves the home page, API docs, assets, and webhook routes
+1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs) and `/webhook/*`
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /                                  →  http::site::home
 GET  /api/redoc                          →  utoipa_redoc (OpenAPI UI)
-GET  /music                             →  http::site::music
-GET  /favicon.ico                       →  http::site::logo::favicon
-GET  /assets/logo.png                   →  http::site::logo::logo_hv
-GET  /assets/logo-icon.png              →  http::site::logo::logo_icon
-GET  /tos                               →  http::site::legal::tos
-GET  /privacy                           →  http::site::legal::privacy
 POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
 POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
 GET  /api/health                        →  http::api::health::handler::health
@@ -120,6 +130,7 @@ src/
     discord.rs              — WebhookMessage/Embed types, color constants, send_webhook
     github.rs               — GitHub App JWT authentication and issue creation
     lavalink_events.rs      — Lavalink lifecycle hooks (ready, track_start, track_end, loop logic)
+  (no http::site module — frontend is its own app)
   bot/
     mod.rs                  — Data, Error, Context, GithubConfig, LavalinkConfig, build_framework
     commands/
@@ -140,7 +151,7 @@ src/
         helpers.rs          — LoopMode, PlayerData, format_ms, progress_bar, join_voice, macros
   http/
     mod.rs
-    router.rs               — top-level assembler: merges api, site, and webhook routers
+    router.rs               — top-level assembler: merges api and webhook routers
     api/
       mod.rs
       router.rs             — nests health and music under /api
@@ -154,14 +165,6 @@ src/
         dto.rs              — NowPlayingResponse, TrackInfo, LoopModeDto, ActionResponse, ErrorResponse
         handler.rs          — now_playing, toggle_pause, skip, stop, cycle_loop
         router.rs           — route registration and OpenAPI fragment
-    site/
-      mod.rs
-      handler.rs            — GET /, /music, /tos, /privacy — reads built HTML from frontend/out/
-      router.rs             — assembles page routes + logo routes; ServeDir fallback in http/router.rs
-      logo/
-        mod.rs              — re-exports routes
-        handler.rs          — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
-        router.rs           — route registration
     webhook/
       mod.rs
       router.rs             — merges webhook routes and OpenAPI fragments
@@ -175,27 +178,29 @@ src/
         dto.rs              — PrPayload, IssuePayload, GitHubUser, etc.
         handler.rs          — POST /webhook/github — sig verify, dedup, Discord notify
         router.rs           — route registration and OpenAPI fragment
-  assets/
-    logos/                  — PNG logo files (embedded at compile time via include_bytes!)
 frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-style components + lucide-react)
+  public/
+    assets/
+      logo.png              — served at /assets/logo.png
+      logo-icon.png         — served at /assets/logo-icon.png
+    favicon.ico
   src/
     app/
       layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font)
-      page.tsx              — GET / — home page (fetches version from /api/health)
-      music/page.tsx        — GET /music — music control UI (polls /api/music/{id}/now-playing)
-      tos/page.tsx          — GET /tos — terms of service
-      privacy/page.tsx      — GET /privacy — privacy policy
+      page.tsx              — / — home page (fetches version from /api/health)
+      music/page.tsx        — /music — music control UI (polls /api/music/{id}/now-playing)
+      tos/page.tsx          — /tos — terms of service
+      privacy/page.tsx      — /privacy — privacy policy
     components/
       ui/                   — shadcn-style primitives (Button, Badge, Input, Card)
       site-footer.tsx       — shared footer component
     lib/
       utils.ts              — cn() helper (clsx + tailwind-merge)
-  next.config.ts            — output: 'export' (static HTML/CSS/JS → frontend/out/)
+  next.config.ts            — dev: rewrites /api & /webhook to BACKEND_URL; prod: output 'export' → frontend/out/
   tailwind.config.ts        — custom color tokens matching the design system
 ```
 
-**Frontend build:** run `cd frontend && bun install && bun run build` to generate `frontend/out/`.
-The Rust server reads page HTML from `frontend/out/` at runtime and serves `_next/` bundles via `ServeDir`.
+**Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev` and Next.js proxies API/webhook calls to the Rust binary on `:8080` via `rewrites()`.
 
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
