@@ -1,10 +1,10 @@
-# Contributing to Fegod Discord Bot
+# Contributing to Fegod
 
 Thank you for your interest in contributing. This guide covers the development workflow, branch strategy, commit conventions, and code standards.
 
 ## Table of Contents
 
-- [Contributing to Fegod Discord Bot](#contributing-to-fegod)
+- [Contributing to Fegod](#contributing-to-fegod)
   - [Table of Contents](#table-of-contents)
   - [Getting Started](#getting-started)
   - [Development Workflow](#development-workflow)
@@ -212,8 +212,8 @@ Additional guidelines:
 
 - No `#[allow(clippy::...)]` suppressions without a comment explaining why.
 - No `unwrap()` in production paths — use `?` or handle the error explicitly.
-- Keep modules focused. New slash commands go in `src/bot/commands/`, new status providers in `src/http/webhook/`.
-- Embed all static assets with `include_bytes!` / `include_str!` — no runtime file reads.
+- Keep modules focused. New slash commands go in `crates/fegod-discord/src/bot/commands/`, new status providers in `crates/fegod-http/src/webhook/`.
+- Static assets that ship with the Rust binary should be embedded via `include_bytes!` / `include_str!` — no runtime file reads. Frontend assets live under `frontend/public/` and are served by Next.js / nginx.
 
 ---
 
@@ -223,17 +223,17 @@ Additional guidelines:
 
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-slash-command) quick-reference. In short:
 
-1. Create `src/bot/commands/<name>.rs` with `#[poise::command]`.
+1. Create `crates/fegod-discord/src/bot/commands/<name>/` with `mod.rs` (the `#[poise::command]`) and `handler.rs` (the body).
 2. Import `use crate::bot::{check_channel, Context, Error};`.
-3. Register in `src/bot/commands/mod.rs` (`mod`, `pub use`, and add to `all()`).
+3. Register in `crates/fegod-discord/src/bot/commands/mod.rs`: `mod <name>;`, `pub use <name>::<name>;`, and add `<name>()` to the `vec!` in `all()`.
 
 ### New status provider
 
 See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In short:
 
-1. Create `src/http/webhook/<name>/` with four files: `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` — following the `claude/` or `github/` module as a template.
+1. Create `crates/fegod-http/src/webhook/<name>/` with four files: `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` — following the `claude/` or `github/` module as a template.
 2. `mod.rs` re-exports `routes` and `ApiDoc` from `router.rs`.
-3. Register in `src/http/webhook/mod.rs` (`mod <name>;`) and wire up in `src/http/webhook/router.rs`.
+3. Register in `crates/fegod-http/src/webhook/mod.rs` (`mod <name>;`) and merge it in `crates/fegod-http/src/webhook/router.rs` (`routes()` + `api_doc()`).
 
 ---
 

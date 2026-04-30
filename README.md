@@ -1,11 +1,13 @@
-# Fegod Discord Bot
+# Fegod
 
-A Rust-based Discord bot and webhook gateway for FORNOXYS. Bridges status page events (Claude, GitHub) to formatted Discord embeds, and provides slash commands for reports, playback, and diagnostics.
+A Rust + Next.js application for FORNOXYS. The Rust binary runs a Discord bot and a webhook gateway (Atlassian Statuspage / GitHub → Discord), plus a REST API for music control. The Next.js frontend is a static site (home, `/music` controller, `/tos`, `/privacy`) served by nginx in production and `next dev` locally.
 
 ## How it works
 
 ```
 status provider  →  POST /webhook/<provider>  →  Discord channel webhook
+browser          →  /api/* (REST + OpenAPI)   →  Rust binary (axum)
+browser          →  /                         →  Next.js static export (nginx)
 ```
 
 Incidents and component status changes are rendered as color-coded Discord embeds:
@@ -21,39 +23,54 @@ Incidents and component status changes are rendered as color-coded Discord embed
 
 ## Slash commands
 
-| Command           | Description                                                   |
-| ----------------- | ------------------------------------------------------------- |
-| `/help`           | Show all available commands                                   |
-| `/ping`           | Check the bot is online                                       |
-| `/api-docs`       | Show the API documentation URL (ephemeral)                    |
-| `/report bug`     | Submit a bug report via modal — filed as a GitHub issue       |
-| `/report feature` | Submit a feature request via modal — filed as a GitHub issue  |
-| `/test-status`    | Send a test investigating embed to the Claude webhook channel |
-| `/test-resolved`  | Send a test resolved embed to the Claude webhook channel      |
-| `/play <query>`   | Play a song in your voice channel (song name or YouTube URL)  |
-| `/stop`           | Stop playback and disconnect from the voice channel           |
+| Command             | Description                                                       |
+| ------------------- | ----------------------------------------------------------------- |
+| `/help`             | Show all available commands                                       |
+| `/ping`             | Check the bot is online                                           |
+| `/api-docs`         | Show the API documentation URL (ephemeral)                        |
+| `/version`          | Show the running bot version                                      |
+| `/report bug`       | Submit a bug report via modal — filed as a GitHub issue           |
+| `/report feature`   | Submit a feature request via modal — filed as a GitHub issue      |
+| `/music play`       | Play a song (name or URL) in your voice channel                   |
+| `/music stop`       | Stop playback and disconnect from the voice channel               |
+| `/music pause`      | Pause the current track                                           |
+| `/music resume`     | Resume the paused track                                           |
+| `/music skip`       | Skip to the next track                                            |
+| `/music loop`       | Cycle loop mode (off → track → queue)                             |
+| `/music shuffle`    | Shuffle the current queue                                         |
+| `/music now`        | Show the currently playing track                                  |
+| `/music volume`     | Get or set the player volume                                      |
+| `/music seek`       | Seek to a position in the current track                           |
+| `/music queue`      | Show the current queue                                            |
+| `/music queue-remove` | Remove an entry from the queue                                  |
+| `/music queue-clear`  | Clear the queue                                                 |
+| `/music queue-move`   | Move an entry within the queue                                  |
+| `/music web`        | Show the link to the web music controller                         |
 
 ## HTTP endpoints
 
-| Method | Path                    | Description                                        |
-| ------ | ----------------------- | -------------------------------------------------- |
-| `GET`  | `/`                     | Home page                                          |
-| `GET`  | `/api/docs`             | Interactive API documentation (ReDoc UI)           |
-| `GET`  | `/health`               | Health check (JSON — status, version, timestamp)   |
-| `GET`  | `/favicon.ico`          | FORNOXYS icon                                      |
-| `GET`  | `/assets/logo.png`      | FORNOXYS horizontal logo                           |
-| `GET`  | `/assets/logo-icon.png` | FORNOXYS round icon                                |
-| `GET`  | `/tos`                  | Terms of service page                              |
-| `GET`  | `/privacy`              | Privacy policy page                                |
-| `POST` | `/webhook/claude`       | Atlassian Statuspage webhook receiver              |
-| `POST` | `/webhook/github`       | GitHub webhook receiver (pull requests and issues) |
+The Rust binary serves only `/api/*` and `/webhook/*`. Everything else (home page, `/music`, `/tos`, `/privacy`, static assets) is served by the Next.js static export through nginx.
+
+| Method | Path                                  | Description                                        |
+| ------ | ------------------------------------- | -------------------------------------------------- |
+| `GET`  | `/api/docs`                           | Interactive API documentation (ReDoc UI)           |
+| `GET`  | `/api/health`                         | Health check (JSON — status, version, timestamp)   |
+| `GET`  | `/api/music/{guild_id}/now-playing`   | Currently playing track + queue                    |
+| `POST` | `/api/music/{guild_id}/pause`         | Toggle pause/resume                                |
+| `POST` | `/api/music/{guild_id}/skip`          | Skip the current track                             |
+| `POST` | `/api/music/{guild_id}/stop`          | Stop playback and disconnect                       |
+| `POST` | `/api/music/{guild_id}/loop`          | Cycle loop mode                                    |
+| `POST` | `/webhook/claude`                     | Atlassian Statuspage webhook receiver              |
+| `POST` | `/webhook/github`                     | GitHub webhook receiver (PRs, issues, releases…)   |
 
 ## Requirements
 
-- Rust 1.75+
+- Rust 1.75+ (workspace uses edition 2021)
+- [Bun](https://bun.sh) (for the Next.js frontend)
 - A Discord bot token
 - A Discord channel webhook URL (for Claude status alerts)
 - A public HTTPS endpoint (for the status provider to reach)
+- *(Optional)* A Lavalink v4.2+ server for music playback
 
 ## Setup
 
@@ -62,16 +79,18 @@ Incidents and component status changes are rendered as color-coded Discord embed
 ```bash
 git clone https://github.com/FORNOXYS/Fegod.git
 cd Fegod
-git config core.hooksPath .githooks   # activate pre-commit hooks
-cp .env.example .env
+./scripts/setup.sh                  # one-time: wires up pre-commit hooks
+cp .env.example .env                # backend config
+cp frontend/.env.example frontend/.env  # frontend config
+cd frontend && bun install && cd ..  # frontend deps
 ```
 
 Edit `.env` with at minimum:
 
 ```env
-DISCORD_CLAUDE_STATUS_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
 DISCORD_BOT_TOKEN=YOUR_BOT_TOKEN
-PUBLIC_URL=https://fegod-dc-bot.fornoxys.com
+DISCORD_CLAUDE_STATUS_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN
+PUBLIC_URL=https://fegod.fornoxys.com
 PORT=8080
 ```
 
@@ -83,7 +102,17 @@ Discord channel → **Edit Channel** → **Integrations** → **Webhooks** → *
 
 [discord.com/developers/applications](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token**. Enable the **applications.commands** scope when generating the invite URL.
 
-**4. Deploy**
+**4. Run locally**
+
+```bash
+./dev.sh                     # backend (:8080) + frontend (:3000) in parallel
+./dev.sh --backend-only      # backend only
+./dev.sh --frontend-only     # frontend only
+```
+
+Open http://localhost:3000 — the browser hits the Rust binary on `:8080` directly via `NEXT_PUBLIC_BACKEND_URL`.
+
+**5. Deploy**
 
 First-time (installs the systemd service):
 
@@ -92,13 +121,16 @@ chmod +x scripts/deploy.sh
 ./scripts/deploy.sh --install
 ```
 
-Subsequent deploys (pull → build → restart):
+Subsequent deploys (pull → build frontend + backend → restart):
 
 ```bash
-./scripts/deploy.sh
+./scripts/deploy.sh                   # full
+./scripts/deploy.sh --frontend-only   # frontend only (no service restart)
+./scripts/deploy.sh --backend-only    # backend only (skip frontend build)
+./scripts/deploy.sh v1.2.0            # checkout tag, full deploy
 ```
 
-**5. Register the webhook on Statuspage**
+**6. Register the webhook on Statuspage**
 
 Go to [status.claude.ai](https://status.claude.ai) → **Subscribe to updates** → **Webhook** and enter:
 
@@ -110,34 +142,70 @@ Or use the `/api-docs` Discord command to get the full base URL.
 
 ## Environment variables
 
-| Variable                            | Required | Default                                   | Description                                                 |
-| ----------------------------------- | -------- | ----------------------------------------- | ----------------------------------------------------------- |
-| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                     |
-| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts        |
-| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs`                       |
-| `PORT`                              | No       | `8080`                                    | HTTP listen port                                            |
-| `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                  |
-| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts      |
-| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)         |
-| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences) |
-| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation       |
-| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub      |
-| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                  |
+### Backend (`.env`)
+
+| Variable                            | Required | Default                                                                  | Description                                                 |
+| ----------------------------------- | -------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `DISCORD_BOT_TOKEN`                 | Yes      | —                                                                        | Bot token from Discord Developer Portal                     |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                                                        | Discord channel webhook URL for Claude status alerts        |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                                                | Public base URL, shown by `/api-docs`                       |
+| `PORT`                              | No       | `8080`                                                                   | HTTP listen port                                            |
+| `DISCORD_CHANNEL_ID`                | No       | —                                                                        | Restrict all slash commands to one channel                  |
+| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                                                        | Discord channel webhook URL for GitHub PR/issue alerts      |
+| `GITHUB_APP_ID`                     | No       | —                                                                        | GitHub App ID (numeric or client ID like `Iv1.xxx`)         |
+| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                                                        | GitHub App private key PEM (supports `\n` escape sequences) |
+| `GITHUB_REPO`                       | No       | —                                                                        | GitHub repo in `owner/repo` format for issue creation       |
+| `GITHUB_WEBHOOK_SECRET`             | No       | —                                                                        | Secret for verifying `X-Hub-Signature-256` from GitHub      |
+| `LAVALINK_HOST`                     | No       | —                                                                        | Lavalink server URL (e.g. `localhost:2333`)                 |
+| `LAVALINK_PASSWORD`                 | No       | —                                                                        | Lavalink server password                                    |
+| `ANTHROPIC_API_KEY`                 | No       | —                                                                        | Anthropic API key for AI-generated `/report` titles         |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter                                          |
+
+### Frontend (`frontend/.env`)
+
+| Variable                  | Required | Default                 | Description                                                                                          |
+| ------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_BACKEND_URL` | No       | `http://localhost:8080` | Backend base URL the browser hits for `/api/*`. Baked in at build time. Set to `""` for nginx deploys. |
+| `NEXT_PUBLIC_*`           | No       | —                       | Any other browser-exposed vars (analytics keys, etc.). Baked in at build time.                       |
 
 ## Supported providers
 
 | Provider                                | Route                  | Env vars needed                     |
 | --------------------------------------- | ---------------------- | ----------------------------------- |
 | Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` | `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` |
-| GitHub (pull requests and issues)       | `POST /webhook/github` | `DISCORD_GITHUB_WEBHOOK_URL`        |
+| GitHub (PRs, issues, releases, …)       | `POST /webhook/github` | `DISCORD_GITHUB_WEBHOOK_URL`        |
+
+## Project layout
+
+A Cargo workspace with a single binary (`fegod`) and three library crates, plus an independent Next.js frontend:
+
+```
+.
+├── src/main.rs                       — env, AppState, tokio::select!(http, bot)
+├── crates/
+│   ├── fegod-core/                   — env helpers + tracing init
+│   ├── fegod-http/                   — /api/* (health, music) + /webhook/* (claude, github)
+│   └── fegod-discord/                — Discord bot, slash commands, Lavalink, Discord webhook helper
+└── frontend/                         — Next.js 15 (React, Tailwind, Redux Toolkit, lucide-react)
+```
+
+See [CLAUDE.md](CLAUDE.md) for the deeper architecture walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ## Development
 
 ```bash
+# Backend
 cargo check                                    # fast type-check
 cargo fmt --all                                # format
-cargo clippy --all-targets -- -D warnings      # lint
+cargo clippy --all-targets -- -D warnings      # lint (zero warnings)
 cargo build --release
+
+# Frontend
+cd frontend
+bun run dev          # :3000 with hot reload
+bun run build        # static export → frontend/out/
+bun run typecheck
+bun run lint
 ```
 
 Test locally with a sample Atlassian Statuspage payload:

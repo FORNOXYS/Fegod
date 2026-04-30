@@ -70,7 +70,7 @@ The repo has two env files: backend at `.env` (required) and frontend at `fronte
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
 | `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
-| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter |
 
 ### Frontend (`frontend/.env`)
 
@@ -102,10 +102,9 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
 /api-docs         →  bot::commands::api_docs
+/version          →  bot::commands::version
 /report bug       →  bot::commands::report (subcommand)
 /report feature   →  bot::commands::report (subcommand)
-/test-status      →  bot::commands::test_status
-/test-resolved    →  bot::commands::test_resolved
 /music play       →  bot::commands::music::play
 /music stop       →  bot::commands::music::stop
 /music pause      →  bot::commands::music::controls
@@ -120,6 +119,7 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 /music queue-remove  →  bot::commands::music::queue
 /music queue-clear   →  bot::commands::music::queue
 /music queue-move    →  bot::commands::music::queue
+/music web        →  bot::commands::music::web
 ```
 
 **Workspace layout:**
@@ -164,7 +164,7 @@ Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-d
             ├── anthropic.rs         — AI-generated issue titles for /report
             ├── github.rs            — GitHub App JWT + issue creation
             └── lavalink_events.rs   — Lavalink lifecycle hooks
-frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-style components + lucide-react)
+frontend/                   — Next.js 15 frontend (React + Tailwind + Redux Toolkit (RTK Query) + shadcn-style components + lucide-react)
   public/
     assets/
       logo.png              — served at /assets/logo.png
@@ -172,16 +172,31 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-s
     favicon.ico
   src/
     app/
-      layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font)
-      page.tsx              — / — home page (fetches version from /api/health)
+      layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font), wraps StoreProvider
+      page.tsx              — / — home page (fetches version from /api/health via RTK Query)
       music/page.tsx        — /music — music control UI (polls /api/music/{id}/now-playing)
       tos/page.tsx          — /tos — terms of service
       privacy/page.tsx      — /privacy — privacy policy
+      globals.css           — Tailwind layers + custom CSS variables
     components/
       ui/                   — shadcn-style primitives (Button, Badge, Input, Card)
       site-footer.tsx       — shared footer component
+      store-provider.tsx    — Redux <Provider> client wrapper
+    services/
+      api.ts                — RTK Query base API (uses NEXT_PUBLIC_BACKEND_URL)
+      endpoints/
+        health-endpoints.ts — useGetHealthQuery
+        music-endpoints.ts  — music API hooks
+    hooks/
+      redux.ts              — typed useAppDispatch / useAppSelector
     lib/
+      backend.ts            — backendUrl constant (NEXT_PUBLIC_BACKEND_URL fallback)
+      store.ts              — configureStore + AppStore/RootState/AppDispatch types
       utils.ts              — cn() helper (clsx + tailwind-merge)
+    types/
+      global.d.ts           — CSS module + ambient declarations
+      health.d.ts           — /api/health response shape
+      music.d.ts            — /api/music/* response shapes
   next.config.ts            — prod: output 'export' → frontend/out/. (No dev proxy — browser calls backend directly via NEXT_PUBLIC_BACKEND_URL.)
   tailwind.config.ts        — custom color tokens matching the design system
 ```
@@ -215,16 +230,21 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 **GitHub events handled:**
 
 - **`pull_request`** — opened (including draft), ready_for_review, reopened, closed, merged
-- **`issues`** — opened, reopened, closed (PR-backed issues are deduplicated and skipped)
+- **`pull_request_review`** — submitted (uses the reviewed PR's `html_url` for the embed link)
+- **`issues`** — opened, reopened, closed, labeled (PR-backed issues are deduplicated and skipped)
+- **`push`**, **`release`**, **`watch`**, **`fork`**, **`create`**, **`delete`** — repo activity events
 - Webhook signature is verified via `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is set
+- `X-GitHub-Delivery` IDs are deduplicated through `AppState::seen_deliveries` to absorb retry storms
 
 **Music system:**
 
-- Requires a running Lavalink v4 server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
+- Requires a running Lavalink v4.2+ server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
 - `LavalinkClient` is stored in an `Arc<OnceLock<LavalinkClient>>` shared between the bot and the HTTP API layer
 - Per-player state (loop mode) is stored in `PlayerData` (an `Arc`-wrapped struct with a `Mutex<LoopMode>`)
 - Loop logic runs in `util/lavalink_events.rs`: `track_end` re-queues the track or appends it to the back depending on `LoopMode`
-- The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status
+- Idle players auto-disconnect after 5 minutes of inactivity
+- The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status (via RTK Query)
+- `/music web` slash command surfaces the per-guild web controller URL to users
 
 ## Contribution & Version Control
 
