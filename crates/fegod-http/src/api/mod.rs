@@ -5,11 +5,18 @@ mod music;
 use crate::AppState;
 use axum::Router;
 
-pub fn routes() -> Router<AppState> {
+/// Routes that do **not** sit behind `auth::require_auth`. Currently just
+/// `/api/health`, so liveness checks (load balancers, uptime monitors) can hit
+/// the server without credentials.
+pub fn public_routes() -> Router<AppState> {
+    Router::new().nest("/api", Router::new().nest("/health", health::routes()))
+}
+
+/// Routes that require an authenticated session with `admin.access`.
+pub fn protected_routes() -> Router<AppState> {
     Router::new().nest(
         "/api",
         Router::new()
-            .nest("/health", health::routes())
             .nest("/music", music::routes())
             .nest("/admin", admin::routes()),
     )

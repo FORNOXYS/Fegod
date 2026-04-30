@@ -24,12 +24,14 @@ use utoipa_redoc::{Redoc, Servable};
 ))]
 struct ApiDoc;
 
-/// Build the router with all routes mounted and the auth middleware applied to `/api/*` + `/api/docs`.
+/// Build the router with all routes mounted and the auth middleware applied to
+/// the protected sub-tree (`/api/docs` + `/api/music` + `/api/admin`).
+/// `/api/health`, `/auth/*`, and `/webhook/*` stay public.
 /// The session layer must be applied separately on the outside (see [`build_session_layer`]).
 pub fn build_router(state: AppState) -> Router {
     let protected = Router::new()
         .merge(Redoc::with_url("/api/docs", api_doc()))
-        .merge(api::routes())
+        .merge(api::protected_routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
@@ -37,6 +39,7 @@ pub fn build_router(state: AppState) -> Router {
 
     Router::new()
         .merge(protected)
+        .merge(api::public_routes())
         .merge(auth::routes())
         .merge(webhook::routes())
         .with_state(state)
