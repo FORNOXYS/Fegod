@@ -102,6 +102,11 @@ async fn create(
     }
     .insert(&state.db)
     .await?;
+    state
+        .runtime_config
+        .refresh_flag(&state.db, &m.key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(Json(m.into()))
 }
 
@@ -129,6 +134,11 @@ async fn patch_flag(
     active.updated_by_user_id = Set(Some(actor.0.id));
     active.updated_at = Set(Utc::now().fixed_offset());
     let m = active.update(&state.db).await?;
+    state
+        .runtime_config
+        .refresh_flag(&state.db, &m.key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(Json(m.into()))
 }
 
@@ -142,6 +152,12 @@ async fn delete_flag(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("flag not found".into()))?;
+    let key = target.key.clone();
     target.delete(&state.db).await?;
+    state
+        .runtime_config
+        .refresh_flag(&state.db, &key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(StatusCode::NO_CONTENT)
 }

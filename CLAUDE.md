@@ -293,6 +293,17 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 - The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status (via RTK Query)
 - `/music web` slash command surfaces the per-guild web controller URL to users
 
+**Runtime config (feature flags + settings):**
+
+- `feature_flags(key, enabled, payload jsonb, …)` and `settings(key, value jsonb, …)` are managed via the admin UI at `/admin/flags` and `/admin/settings`.
+- Backend code reads them through `state.runtime_config`, an in-memory cache loaded at boot and refreshed on every admin write:
+  - `state.runtime_config.flag_enabled("music.shuffle_v2")` — bool, false for unknown flags.
+  - `state.runtime_config.flag("...")` — `Option<FlagState>` if you also need the JSON payload.
+  - `state.runtime_config.setting::<usize>("music.max_queue_size")` — `Option<T>`, decoded from the stored JSON.
+  - `state.runtime_config.setting_or("music.max_queue_size", 50_usize)` — same with default.
+  - `state.runtime_config.setting_raw("...")` — raw `Option<serde_json::Value>` if you don't want to commit to a type.
+- Reads are sync (`std::sync::RwLock`) so they're safe on hot paths. Writes happen only from `/api/admin/*` handlers, which call `refresh_flag` / `refresh_setting` after each mutation.
+
 **Authentication & RBAC:**
 
 - All `/api/*` endpoints (including `/api/docs`) sit behind `auth::require_auth`. A request with no session gets 401; a session whose user lacks the `admin.access` permission gets 403.

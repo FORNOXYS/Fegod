@@ -35,6 +35,10 @@ async fn main() {
         .await
         .expect("failed to run migrations");
 
+    let runtime_config = fegod_http::RuntimeConfig::load(&db)
+        .await
+        .expect("failed to load runtime config");
+
     let (discord_oauth, github_oauth) =
         build_oauth_clients(&auth_cfg).expect("failed to build OAuth clients");
 
@@ -52,6 +56,7 @@ async fn main() {
         auth: Arc::new(auth_cfg),
         discord_oauth,
         github_oauth,
+        runtime_config,
     };
 
     let session_layer = fegod_http::build_session_layer(&http_state)

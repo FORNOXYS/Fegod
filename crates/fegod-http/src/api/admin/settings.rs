@@ -98,6 +98,11 @@ async fn create(
     }
     .insert(&state.db)
     .await?;
+    state
+        .runtime_config
+        .refresh_setting(&state.db, &m.key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(Json(m.into()))
 }
 
@@ -122,6 +127,11 @@ async fn patch_setting(
     active.updated_by_user_id = Set(Some(actor.0.id));
     active.updated_at = Set(Utc::now().fixed_offset());
     let m = active.update(&state.db).await?;
+    state
+        .runtime_config
+        .refresh_setting(&state.db, &m.key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(Json(m.into()))
 }
 
@@ -135,6 +145,12 @@ async fn delete_setting(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("setting not found".into()))?;
+    let key = target.key.clone();
     target.delete(&state.db).await?;
+    state
+        .runtime_config
+        .refresh_setting(&state.db, &key)
+        .await
+        .map_err(AuthError::Internal)?;
     Ok(StatusCode::NO_CONTENT)
 }

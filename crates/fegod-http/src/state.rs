@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use crate::auth::AuthConfig;
+use crate::runtime_config::RuntimeConfig;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -30,4 +31,7 @@ pub struct AppState {
     pub discord_oauth: Option<Arc<BasicClient>>,
     /// GitHub OAuth client, present if `GITHUB_OAUTH_CLIENT_ID` and secret are set.
     pub github_oauth: Option<Arc<BasicClient>>,
+    /// Cached feature flags and key/value settings, refreshed when admin endpoints mutate them.
+    /// Use `state.runtime_config.flag_enabled("...")` / `setting("...")` to read on hot paths.
+    pub runtime_config: Arc<RuntimeConfig>,
 }
