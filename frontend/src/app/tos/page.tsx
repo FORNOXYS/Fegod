@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 
@@ -13,10 +14,12 @@ export default function TosPage() {
       <div className="max-w-[680px] mx-auto animate-rise-fast">
         <header className="flex items-center gap-4 mb-12 pb-5 border-b border-border-hi">
           <Link href="/">
-            <img
+            <Image
               src="/assets/logo.png"
               alt="FORNOXYS"
-              className="h-12 opacity-90"
+              width={48}
+              height={48}
+              className="h-12 w-auto opacity-90"
             />
           </Link>
           <Link
