@@ -1,3 +1,4 @@
+use axum::http::{header, HeaderValue, Method};
 use fegod_core::{env, logging};
 use fegod_discord::BotConfig;
 use fegod_http::auth::{build_oauth_clients, AuthConfig};
@@ -6,7 +7,7 @@ use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 #[tokio::main]
@@ -57,9 +58,11 @@ async fn main() {
         .await
         .expect("failed to init session store");
 
+    let cors = build_cors_layer();
+
     let app = fegod_http::build_router(http_state)
         .layer(session_layer)
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .layer(TraceLayer::new_for_http());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
@@ -84,6 +87,44 @@ async fn main() {
         _ = http_task => tracing::error!("HTTP server exited unexpectedly"),
         _ = bot_task  => tracing::error!("Discord bot exited unexpectedly"),
     }
+}
+
+/// Build a CORS layer that allows credentials from the configured frontend origins.
+/// `CORS_ALLOWED_ORIGINS` is a comma-separated list; defaults to `http://localhost:3000`.
+/// Webhooks are unaffected (they don't use the browser).
+fn build_cors_layer() -> CorsLayer {
+    let raw = env::optional("CORS_ALLOWED_ORIGINS")
+        .unwrap_or_else(|| "http://localhost:3000".to_string());
+    let origins: Vec<HeaderValue> = raw
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| HeaderValue::from_str(s).ok())
+        .collect();
+
+    if origins.is_empty() {
+        tracing::warn!("CORS_ALLOWED_ORIGINS produced no valid entries; cross-origin requests will be rejected");
+    } else {
+        tracing::info!("CORS allowed origins : {:?}", raw);
+    }
+
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_credentials(true)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            header::ACCEPT,
+            header::COOKIE,
+        ])
 }
 
 fn log_startup(http: &HttpConfig, bot: &BotConfig, auth: &AuthConfig, port: u16) {

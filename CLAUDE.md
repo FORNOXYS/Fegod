@@ -12,9 +12,14 @@ the pre-commit hook activates (Rust `fmt` + `clippy`, plus frontend ESLint +
 idempotently, so anyone who starts via `./dev.sh` gets it for free.
 
 ```bash
-./scripts/setup.sh            # one-time: wire up pre-commit hooks
-cd frontend && bun install    # install frontend deps if you'll touch the UI
+./scripts/setup.sh                      # one-time: wire up pre-commit hooks
+cd frontend && bun install              # install frontend deps if you'll touch the UI
+docker compose up -d postgres           # start a local Postgres for dev
 ```
+
+The backend reads `DATABASE_URL` from `.env` and runs SeaORM migrations on
+boot — no manual migration step is required for local dev. To wipe the
+local database, `docker compose down -v && docker compose up -d postgres`.
 
 ## Commands
 
@@ -59,7 +64,8 @@ The repo has two env files: backend at `.env` (required) and frontend at `fronte
 | ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
 | `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                       |
 | `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts          |
-| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
+| `DATABASE_URL`                      | Yes      | —                                         | Postgres connection string (e.g. `postgresql://fegod:fegod@localhost:5432/fegod`) |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command and OAuth redirects) |
 | `PORT`                              | No       | `8080`                                    | HTTP listen port                                              |
 | `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                    |
 | `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts        |
@@ -70,7 +76,19 @@ The repo has two env files: backend at `.env` (required) and frontend at `fronte
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
 | `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter |
+| `SESSION_SECRET`                    | No       | random per-restart                        | 64+ hex chars; if unset, sessions invalidate on restart       |
+| `CORS_ALLOWED_ORIGINS`              | No       | `http://localhost:3000`                   | Comma-separated origins allowed for credentialed CORS         |
+| `DISCORD_OAUTH_CLIENT_ID`           | No       | —                                         | Discord OAuth2 application client ID                          |
+| `DISCORD_OAUTH_CLIENT_SECRET`       | No       | —                                         | Discord OAuth2 application client secret                      |
+| `GITHUB_OAUTH_CLIENT_ID`            | No       | —                                         | GitHub OAuth App client ID                                    |
+| `GITHUB_OAUTH_CLIENT_SECRET`        | No       | —                                         | GitHub OAuth App client secret                                |
+| `BOOTSTRAP_ADMIN_DISCORD_IDS`       | No       | —                                         | Comma-separated Discord user IDs auto-promoted to superuser   |
+| `BOOTSTRAP_ADMIN_USERNAMES`         | No       | —                                         | Comma-separated local usernames auto-promoted on register     |
+| `ALLOWED_DISCORD_USER_IDS`          | No       | —                                         | If set, only these Discord IDs may sign in via Discord OAuth  |
+| `ALLOWED_DISCORD_GUILD_IDS`         | No       | —                                         | If set, the Discord user must be in one of these guilds       |
+| `ALLOWED_DISCORD_ROLE_IDS`          | No       | —                                         | If set, the user must hold a role here (in the first allowed guild) |
+| `ALLOW_LOCAL_SIGNUP`                | No       | `false`                                   | If `true`, anyone can register; otherwise only bootstrap admins can |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_db=info,fegod_core=info,tower_http=debug` | Log filter |
 
 ### Frontend (`frontend/.env`)
 
@@ -85,11 +103,16 @@ The Rust binary is a **pure API + webhook server** (no HTML). The frontend is an
 
 The binary runs two concurrent tasks via `tokio::select!`:
 
-1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs) and `/webhook/*`
+1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs), `/auth/*`, and `/webhook/*`
 2. **Discord bot** (poise/serenity) — handles slash commands
 
+**Auth gating:** `/api/*` and `/api/docs` require a valid session with the
+`admin.access` permission (enforced by `auth::require_auth`). `/auth/*` is
+public so users can sign in. `/webhook/*` is public; signature verification
+on those endpoints (`X-Hub-Signature-256` for GitHub) is unchanged.
+
 ```
-GET  /api/docs                           →  utoipa_redoc (OpenAPI UI)
+GET  /api/docs                           →  utoipa_redoc (OpenAPI UI, auth required)
 POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
 POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
 GET  /api/health                        →  http::api::health::handler::health
@@ -98,6 +121,13 @@ POST /api/music/{guild_id}/pause        →  http::api::music::handler::toggle_p
 POST /api/music/{guild_id}/skip         →  http::api::music::handler::skip
 POST /api/music/{guild_id}/stop         →  http::api::music::handler::stop
 POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_loop
+
+GET  /auth/login/{provider}             →  redirect to Discord/GitHub authorize URL
+GET  /auth/callback/{provider}          →  exchange code, find/create user, set session
+POST /auth/login                        →  local username+password (Argon2id) login
+POST /auth/register                     →  local registration (gated by ALLOW_LOCAL_SIGNUP / bootstrap)
+POST /auth/logout                       →  flush session
+GET  /auth/me                           →  current authenticated user (or 401)
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
@@ -124,32 +154,49 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 
 **Workspace layout:**
 
-The repo is a Cargo workspace with one binary (`fegod`) and three library crates:
+The repo is a Cargo workspace with one binary (`fegod`) and four library crates:
 
 - **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
-- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-discord` for music helper types (`PlayerData`, `LoopMode`, `format_ms`) and the `discord` webhook helper.
+- **`fegod-db`** — Postgres layer: SeaORM entities (`user`, `oauth_account`, `role`, `permission`, `role_permission`, `user_role`) and migrations under `migration/`. Exposes `connect()` and `run_migrations()`. Depends only on `sea-orm` + `sea-orm-migration`.
+- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music), `/auth/*` (OAuth + local login + session), and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle, `DatabaseConnection`, `AuthConfig`, OAuth clients). Depends on `fegod-db` for entities and on `fegod-discord` for music helper types and the `discord` webhook helper.
 - **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
-- **`fegod`** (root binary) — loads env, creates the Lavalink handle, builds `AppState`, runs `tokio::select! { http_router, bot }`.
+- **`fegod`** (root binary) — loads env, connects DB and runs migrations, builds OAuth clients, creates the Lavalink handle, builds `AppState`, sets up the Postgres-backed session layer, runs `tokio::select! { http_router, bot }`.
 
-Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-discord` ← `fegod-http`; `fegod` depends on all three. No cycles.
+Dependency direction: `fegod-core` ← {`fegod-db`, `fegod-discord`, `fegod-http`}; `fegod-db` ← `fegod-http`; `fegod-discord` ← `fegod-http`; `fegod` depends on all of them. No cycles.
 
 ```
 .
 ├── Cargo.toml                       — [workspace] + the `fegod` binary
-├── src/main.rs                      — env, AppState, single Router, tokio::select!
+├── docker-compose.yml               — local Postgres (port 5432, fegod/fegod/fegod)
+├── src/main.rs                      — env, DB connect+migrate, AppState, session layer, CORS, tokio::select!
 └── crates/
     ├── fegod-core/src/
     │   ├── lib.rs
     │   ├── env.rs                   — load_dotenv, require, optional
     │   └── logging.rs               — tracing_subscriber init
+    ├── fegod-db/src/
+    │   ├── lib.rs                   — pub fn connect, run_migrations
+    │   ├── entities/                — user, oauth_account, role, permission, role_permission, user_role
+    │   └── migration/               — Migrator + dated migration files
     ├── fegod-http/src/
-    │   ├── lib.rs                   — pub fn build_router, api_doc
-    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink)
+    │   ├── lib.rs                   — pub fn build_router, build_session_layer, api_doc
+    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink, db, auth, oauth clients)
     │   ├── config.rs                — HttpConfig::from_env
     │   ├── api/
     │   │   ├── mod.rs               — nests health and music under /api
     │   │   ├── health/{dto,handler,router,mod}.rs
     │   │   └── music/{dto,handler,router,mod}.rs
+    │   ├── auth/
+    │   │   ├── mod.rs               — re-exports
+    │   │   ├── config.rs            — AuthConfig + build_oauth_clients
+    │   │   ├── error.rs             — AuthError → IntoResponse
+    │   │   ├── handler.rs           — login, register, logout, me, oauth start/callback handlers
+    │   │   ├── middleware.rs        — require_auth + CurrentUser request extension
+    │   │   ├── oauth.rs             — Discord/GitHub auth URL builders, code exchange, profile fetch, allowlist
+    │   │   ├── password.rs          — Argon2id hash/verify
+    │   │   ├── router.rs            — /auth/* router and OpenAPI doc
+    │   │   ├── service.rs           — DB ops: find_or_create_user_from_oauth, has_permission, promote_to_superuser
+    │   │   └── session.rs           — session-key constants + helpers (current_user_id, oauth state)
     │   └── webhook/
     │       ├── claude/{dto,handler,router,mod}.rs
     │       └── github/{dto,handler,router,mod}.rs
@@ -245,6 +292,17 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 - Idle players auto-disconnect after 5 minutes of inactivity
 - The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status (via RTK Query)
 - `/music web` slash command surfaces the per-guild web controller URL to users
+
+**Authentication & RBAC:**
+
+- All `/api/*` endpoints (including `/api/docs`) sit behind `auth::require_auth`. A request with no session gets 401; a session whose user lacks the `admin.access` permission gets 403.
+- Sessions are signed cookie sessions stored in Postgres via `tower-sessions-sqlx-store`. Cookie name: `fegod_session`. Lifetime: 7 days of inactivity. The `Secure` flag is set when `PUBLIC_URL` is `https`.
+- Two ways in: **OAuth** (Discord, GitHub) at `/auth/login/{provider}`, or **local username/password** at `POST /auth/login`. OAuth accounts are linked to `users` via the `oauth_accounts` table.
+- Authorization is permission-based: roles (default seeded: `admin`, `staff`) hold permissions (`admin.access`, `users.read/write`, `roles.read/write`, `flags.read/write`, `settings.read/write`); users get permissions through their roles. `is_superuser=true` shortcuts every check.
+- **Discord allowlist:** if `ALLOWED_DISCORD_USER_IDS`, `ALLOWED_DISCORD_GUILD_IDS`, or `ALLOWED_DISCORD_ROLE_IDS` are set, the OAuth callback rejects users that don't match. Role checks fetch `/users/@me/guilds/{guild_id}/member` (requires the `guilds.members.read` scope, which is requested by default).
+- **Bootstrapping the first admin** on a fresh deploy:
+  1. Set `BOOTSTRAP_ADMIN_DISCORD_IDS=<your-id>` and sign in with Discord — first login auto-promotes to superuser. *Or:*
+  2. Set `BOOTSTRAP_ADMIN_USERNAMES=<name>`, then `POST /auth/register` with that username (works even when `ALLOW_LOCAL_SIGNUP=false`). The new account is auto-promoted to superuser.
 
 ## Contribution & Version Control
 
