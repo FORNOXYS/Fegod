@@ -6,44 +6,54 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First-time setup
 
-After cloning, install frontend deps — this triggers husky's `prepare` script
-which sets `core.hooksPath` to `.husky/` and activates the pre-commit hook
-(Rust `fmt` + `clippy`, plus frontend ESLint + `tsc --noEmit`):
+After cloning, run `./scripts/setup.sh` — it points git at `.githooks/` so
+the pre-commit hook activates (Rust `fmt` + `clippy`, plus frontend ESLint +
+`tsc --noEmit` when frontend files are staged). `dev.sh` invokes it
+idempotently, so anyone who starts via `./dev.sh` gets it for free.
 
 ```bash
-cd frontend && bun install
+./scripts/setup.sh            # one-time: wire up pre-commit hooks
+cd frontend && bun install    # install frontend deps if you'll touch the UI
 ```
 
 ## Commands
 
 ```bash
-# Build
+# ── Backend (Rust) ─────────────────────────────────────────────
 cargo build
 cargo build --release
-
-# Run (requires .env)
-cargo run
-
-# Check without producing a binary (fast)
-cargo check
-
-# Lint (pre-commit runs with -D warnings)
-cargo clippy --all-targets -- -D warnings
-
-# Format check / apply
+cargo run                                     # requires .env, listens on :8080
+cargo check                                   # fast type-check
+cargo clippy --all-targets -- -D warnings     # pre-commit runs this
 cargo fmt --all -- --check
 cargo fmt --all
 
-# Deploy (on server)
-./deploy.sh --install   # first time — installs systemd service
-./deploy.sh             # subsequent — pull, build, restart
+# ── Frontend (Next.js) ─────────────────────────────────────────
+cd frontend
+bun install
+bun run dev          # :3000, hot reload, /api & /webhook proxied to :8080
+bun run build        # static export → frontend/out/
+bun run typecheck
+bun run lint
+
+# ── Deploy (on server) ─────────────────────────────────────────
+./scripts/deploy.sh --install          # first time — installs systemd service (full deploy)
+./scripts/deploy.sh                    # full: pull, build frontend + backend, restart
+./scripts/deploy.sh --frontend-only    # frontend only — no service restart
+./scripts/deploy.sh --backend-only     # backend only — skip frontend build
+./scripts/deploy.sh v1.2.0             # checkout tag, full deploy
 ```
 
-To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` with an Atlassian Statuspage JSON body.
+**Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes. The browser calls the Rust binary on `:8080` directly (the backend has a permissive `CorsLayer`). Set `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env` to point at a non-default backend.
+
+To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` (direct) or `http://localhost:3000/webhook/claude` (via Next.js proxy) with an Atlassian Statuspage JSON body.
 
 ## Environment
 
-Copy `.env.example` to `.env` before running:
+The repo has two env files: backend at `.env` (required) and frontend at `frontend/.env` (required for builds, contents may be near-empty). Copy each `.env.example` to `.env` before running.
+
+### Backend (`.env`)
+
 
 | Variable                            | Required | Default                                   | Description                                                   |
 | ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
@@ -60,24 +70,26 @@ Copy `.env.example` to `.env` before running:
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
 | `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
-| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter |
+
+### Frontend (`frontend/.env`)
+
+| Variable           | Required | Default                  | Description                                                              |
+| ------------------ | -------- | ------------------------ | ------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_BACKEND_URL` | No | `http://localhost:8080` | Backend base URL the browser hits for `/api/*` and `/api/docs`. Baked in at build time. Set to `""` for same-origin (nginx) deploys. |
+| `NEXT_PUBLIC_*`    | No       | —                        | Any other browser-exposed vars (analytics keys, etc.). Baked in at build time. |
 
 ## Architecture
 
+The Rust binary is a **pure API + webhook server** (no HTML). The frontend is an independent Next.js app, served by nginx in production and by `next dev` locally. The two are fully decoupled — neither needs the other to build or run.
+
 The binary runs two concurrent tasks via `tokio::select!`:
 
-1. **HTTP server** (axum) — serves the home page, API docs, assets, and webhook routes
+1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs) and `/webhook/*`
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /                                  →  http::site::home
-GET  /api/redoc                          →  utoipa_redoc (OpenAPI UI)
-GET  /music                             →  http::site::music
-GET  /favicon.ico                       →  http::site::logo::favicon
-GET  /assets/logo.png                   →  http::site::logo::logo_hv
-GET  /assets/logo-icon.png              →  http::site::logo::logo_icon
-GET  /tos                               →  http::site::legal::tos
-GET  /privacy                           →  http::site::legal::privacy
+GET  /api/docs                           →  utoipa_redoc (OpenAPI UI)
 POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
 POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
 GET  /api/health                        →  http::api::health::handler::health
@@ -90,10 +102,9 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
 /api-docs         →  bot::commands::api_docs
+/version          →  bot::commands::version
 /report bug       →  bot::commands::report (subcommand)
 /report feature   →  bot::commands::report (subcommand)
-/test-status      →  bot::commands::test_status
-/test-resolved    →  bot::commands::test_resolved
 /music play       →  bot::commands::music::play
 /music stop       →  bot::commands::music::stop
 /music pause      →  bot::commands::music::controls
@@ -108,111 +119,106 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 /music queue-remove  →  bot::commands::music::queue
 /music queue-clear   →  bot::commands::music::queue
 /music queue-move    →  bot::commands::music::queue
+/music web        →  bot::commands::music::web
 ```
 
-**Module layout:**
+**Workspace layout:**
+
+The repo is a Cargo workspace with one binary (`fegod`) and three library crates:
+
+- **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
+- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-discord` for music helper types (`PlayerData`, `LoopMode`, `format_ms`) and the `discord` webhook helper.
+- **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
+- **`fegod`** (root binary) — loads env, creates the Lavalink handle, builds `AppState`, runs `tokio::select! { http_router, bot }`.
+
+Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-discord` ← `fegod-http`; `fegod` depends on all three. No cycles.
 
 ```
-src/
-  main.rs                   — env, AppState, HTTP router, tokio::select!
-  config.rs                 — Config struct loaded from environment variables
-  util/
-    discord.rs              — WebhookMessage/Embed types, color constants, send_webhook
-    github.rs               — GitHub App JWT authentication and issue creation
-    lavalink_events.rs      — Lavalink lifecycle hooks (ready, track_start, track_end, loop logic)
-  bot/
-    mod.rs                  — Data, Error, Context, GithubConfig, LavalinkConfig, build_framework
-    commands/
-      mod.rs                — all() vec
-      help.rs               — /help — command reference embed
-      ping.rs               — /ping — liveness check
-      api_docs.rs           — /api-docs — shows webhook server URL
-      report.rs             — /report bug + /report feature (modal → GitHub issue)
-      test_status.rs        — /test-status — sends a test investigating embed
-      test_resolved.rs      — /test-resolved — sends a test resolved embed
-      music/
-        mod.rs              — /music parent command, subcommand registration
-        play.rs             — /music play — search and queue a track
-        stop.rs             — /music stop — stop playback and leave voice channel
-        controls.rs         — /music pause, resume, skip, loop, shuffle
-        player_info.rs      — /music now, volume, seek (interactive button panel)
-        queue.rs            — /music queue, queue-remove, queue-clear, queue-move (paginated)
-        helpers.rs          — LoopMode, PlayerData, format_ms, progress_bar, join_voice, macros
-  http/
-    mod.rs
-    router.rs               — top-level assembler: merges api, site, and webhook routers
-    api/
-      mod.rs
-      router.rs             — nests health and music under /api
-      health/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — HealthResponse
-        handler.rs          — GET /api/health
-        router.rs           — route registration and OpenAPI fragment
-      music/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — NowPlayingResponse, TrackInfo, LoopModeDto, ActionResponse, ErrorResponse
-        handler.rs          — now_playing, toggle_pause, skip, stop, cycle_loop
-        router.rs           — route registration and OpenAPI fragment
-    site/
-      mod.rs
-      handler.rs            — GET /, /music, /tos, /privacy — reads built HTML from frontend/out/
-      router.rs             — assembles page routes + logo routes; ServeDir fallback in http/router.rs
-      logo/
-        mod.rs              — re-exports routes
-        handler.rs          — GET /favicon.ico, /assets/logo*.png (embedded via include_bytes!)
-        router.rs           — route registration
-    webhook/
-      mod.rs
-      router.rs             — merges webhook routes and OpenAPI fragments
-      claude/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — WebhookPayload, Incident, Component, ComponentUpdate, etc.
-        handler.rs          — POST /webhook/claude — builds and forwards Discord embeds
-        router.rs           — route registration and OpenAPI fragment
-      github/
-        mod.rs              — re-exports routes and ApiDoc
-        dto.rs              — PrPayload, IssuePayload, GitHubUser, etc.
-        handler.rs          — POST /webhook/github — sig verify, dedup, Discord notify
-        router.rs           — route registration and OpenAPI fragment
-  assets/
-    logos/                  — PNG logo files (embedded at compile time via include_bytes!)
-frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-style components + lucide-react)
+.
+├── Cargo.toml                       — [workspace] + the `fegod` binary
+├── src/main.rs                      — env, AppState, single Router, tokio::select!
+└── crates/
+    ├── fegod-core/src/
+    │   ├── lib.rs
+    │   ├── env.rs                   — load_dotenv, require, optional
+    │   └── logging.rs               — tracing_subscriber init
+    ├── fegod-http/src/
+    │   ├── lib.rs                   — pub fn build_router, api_doc
+    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink)
+    │   ├── config.rs                — HttpConfig::from_env
+    │   ├── api/
+    │   │   ├── mod.rs               — nests health and music under /api
+    │   │   ├── health/{dto,handler,router,mod}.rs
+    │   │   └── music/{dto,handler,router,mod}.rs
+    │   └── webhook/
+    │       ├── claude/{dto,handler,router,mod}.rs
+    │       └── github/{dto,handler,router,mod}.rs
+    └── fegod-discord/src/
+        ├── lib.rs                   — pub fn new_lavalink_handle, start; re-exports PlayerData/LoopMode/format_ms
+        ├── config.rs                — BotConfig::from_env
+        ├── discord.rs               — WebhookMessage/Embed types, colors, send_webhook
+        ├── bot/
+        │   ├── mod.rs               — Data, Error, Context, build_framework, check_channel
+        │   └── commands/            — help, ping, api_docs, report, version, music/...
+        └── util/
+            ├── anthropic.rs         — AI-generated issue titles for /report
+            ├── github.rs            — GitHub App JWT + issue creation
+            └── lavalink_events.rs   — Lavalink lifecycle hooks
+frontend/                   — Next.js 15 frontend (React + Tailwind + Redux Toolkit (RTK Query) + shadcn-style components + lucide-react)
+  public/
+    assets/
+      logo.png              — served at /assets/logo.png
+      logo-icon.png         — served at /assets/logo-icon.png
+    favicon.ico
   src/
     app/
-      layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font)
-      page.tsx              — GET / — home page (fetches version from /api/health)
-      music/page.tsx        — GET /music — music control UI (polls /api/music/{id}/now-playing)
-      tos/page.tsx          — GET /tos — terms of service
-      privacy/page.tsx      — GET /privacy — privacy policy
+      layout.tsx            — HTML shell, Google Fonts (self-hosted via next/font), wraps StoreProvider
+      page.tsx              — / — home page (fetches version from /api/health via RTK Query)
+      music/page.tsx        — /music — music control UI (polls /api/music/{id}/now-playing)
+      tos/page.tsx          — /tos — terms of service
+      privacy/page.tsx      — /privacy — privacy policy
+      globals.css           — Tailwind layers + custom CSS variables
     components/
       ui/                   — shadcn-style primitives (Button, Badge, Input, Card)
       site-footer.tsx       — shared footer component
+      store-provider.tsx    — Redux <Provider> client wrapper
+    services/
+      api.ts                — RTK Query base API (uses NEXT_PUBLIC_BACKEND_URL)
+      endpoints/
+        health-endpoints.ts — useGetHealthQuery
+        music-endpoints.ts  — music API hooks
+    hooks/
+      redux.ts              — typed useAppDispatch / useAppSelector
     lib/
+      backend.ts            — backendUrl constant (NEXT_PUBLIC_BACKEND_URL fallback)
+      store.ts              — configureStore + AppStore/RootState/AppDispatch types
       utils.ts              — cn() helper (clsx + tailwind-merge)
-  next.config.ts            — output: 'export' (static HTML/CSS/JS → frontend/out/)
+    types/
+      global.d.ts           — CSS module + ambient declarations
+      health.d.ts           — /api/health response shape
+      music.d.ts            — /api/music/* response shapes
+  next.config.ts            — prod: output 'export' → frontend/out/. (No dev proxy — browser calls backend directly via NEXT_PUBLIC_BACKEND_URL.)
   tailwind.config.ts        — custom color tokens matching the design system
 ```
 
-**Frontend build:** run `cd frontend && bun install && bun run build` to generate `frontend/out/`.
-The Rust server reads page HTML from `frontend/out/` at runtime and serves `_next/` bundles via `ServeDir`.
+**Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev` and Next.js proxies API/webhook calls to the Rust binary on `:8080` via `rewrites()`.
 
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
 
-1. Create `src/bot/commands/<name>.rs` with the `#[poise::command]` function
+1. Create `crates/fegod-discord/src/bot/commands/<name>/` with `mod.rs` and `handler.rs`
 2. Import `use crate::bot::{check_channel, Context, Error};`
-3. Add `mod <name>;` and `pub use <name>::<name>;` in `src/bot/commands/mod.rs`
+3. Add `mod <name>;` and `pub use <name>::<name>;` in `crates/fegod-discord/src/bot/commands/mod.rs`
 4. Add `<name>()` to the `vec!` in `all()`
 
 **Adding a new status provider** (see [CONTRIBUTING.md §New status provider](CONTRIBUTING.md#new-status-provider)):
 
-1. Create `src/http/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
+1. Create `crates/fegod-http/src/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
 2. `dto.rs` — deserialization types; annotate with `#[derive(Deserialize)]` (add `ToSchema` for OpenAPI)
-3. `handler.rs` — handler function that verifies the request, builds a `WebhookMessage`, and calls `discord::send_webhook`
+3. `handler.rs` — handler function that verifies the request, builds a `fegod_discord::discord::WebhookMessage`, and calls `fegod_discord::discord::send_webhook`
 4. `mod.rs` — `mod dto; mod handler; mod router; pub use router::{routes, ApiDoc};`
 5. `router.rs` — `routes()` returning `Router<AppState>` and `ApiDoc` struct with `#[derive(OpenApi)]`
-6. Register in `src/http/webhook/mod.rs` (`mod <name>;`) and add to `src/http/webhook/router.rs` (`routes()` and `api_doc()`)
+6. Register in `crates/fegod-http/src/webhook/mod.rs` (`mod <name>;`) and merge `<name>::routes()` / `<name>::ApiDoc::openapi()` in `crates/fegod-http/src/webhook/router.rs`
 
 **Two Atlassian event types handled:**
 
@@ -224,16 +230,21 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 **GitHub events handled:**
 
 - **`pull_request`** — opened (including draft), ready_for_review, reopened, closed, merged
-- **`issues`** — opened, reopened, closed (PR-backed issues are deduplicated and skipped)
+- **`pull_request_review`** — submitted (uses the reviewed PR's `html_url` for the embed link)
+- **`issues`** — opened, reopened, closed, labeled (PR-backed issues are deduplicated and skipped)
+- **`push`**, **`release`**, **`watch`**, **`fork`**, **`create`**, **`delete`** — repo activity events
 - Webhook signature is verified via `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is set
+- `X-GitHub-Delivery` IDs are deduplicated through `AppState::seen_deliveries` to absorb retry storms
 
 **Music system:**
 
-- Requires a running Lavalink v4 server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
+- Requires a running Lavalink v4.2+ server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
 - `LavalinkClient` is stored in an `Arc<OnceLock<LavalinkClient>>` shared between the bot and the HTTP API layer
 - Per-player state (loop mode) is stored in `PlayerData` (an `Arc`-wrapped struct with a `Mutex<LoopMode>`)
 - Loop logic runs in `util/lavalink_events.rs`: `track_end` re-queues the track or appends it to the back depending on `LoopMode`
-- The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status
+- Idle players auto-disconnect after 5 minutes of inactivity
+- The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status (via RTK Query)
+- `/music web` slash command surfaces the per-guild web controller URL to users
 
 ## Contribution & Version Control
 

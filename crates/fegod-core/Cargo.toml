@@ -1,0 +1,8 @@
+[package]
+name = "fegod-core"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+dotenvy = {workspace = true}
+tracing-subscriber = {workspace = true}

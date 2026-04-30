@@ -1,50 +1,56 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { BookOpen, MessageSquare, Music, Package, Terminal, Webhook } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardBody, CardCap } from '@/components/ui/card'
-import { SiteFooter } from '@/components/site-footer'
+import Link from "next/link";
+import Image from "next/image";
+import {
+  BookOpen,
+  MessageSquare,
+  Music,
+  Package,
+  Terminal,
+  Webhook,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardCap } from "@/components/ui/card";
+import { SiteFooter } from "@/components/site-footer";
+import { useGetHealthQuery } from "@/services/endpoints/health-endpoints";
+import { backendUrl } from "@/lib/backend";
+import pkg from "../../package.json";
+
+const frontendVersion = pkg.version;
 
 const FEATURES = [
   {
     icon: <Terminal size={14} />,
-    title: 'Slash Commands',
-    desc: '8 commands for help, reporting, status testing, and full music playback control.',
-    tags: ['/music', '/report', '/ping', '/help'],
-    more: '+4 more',
+    title: "Slash Commands",
+    desc: "8 commands for help, reporting, status testing, and full music playback control.",
+    tags: ["/music", "/report", "/ping", "/help"],
+    more: "+4 more",
   },
   {
     icon: <Webhook size={14} />,
-    title: 'Webhook Gateway',
-    desc: 'Receives and forwards status events from external providers to Discord channels.',
-    tags: ['Claude AI status', 'GitHub PRs', 'Issues'],
+    title: "Webhook Gateway",
+    desc: "Receives and forwards status events from external providers to Discord channels.",
+    tags: ["Claude AI status", "GitHub PRs", "Issues"],
   },
   {
     icon: <Music size={14} />,
-    title: 'Music Player',
-    desc: 'Lavalink v4 powered player with queue, loop modes, shuffle, and seek.',
-    tags: ['Queue mgmt', 'Loop / Shuffle', 'Web UI'],
+    title: "Music Player",
+    desc: "Lavalink v4 powered player with queue, loop modes, shuffle, and seek.",
+    tags: ["Queue mgmt", "Loop / Shuffle", "Web UI"],
   },
   {
     icon: <Package size={14} />,
-    title: 'REST API',
-    desc: 'HTTP endpoints for health monitoring and remote music control, with OpenAPI docs.',
-    tags: ['Health check', 'Music control', 'OpenAPI'],
+    title: "REST API",
+    desc: "HTTP endpoints for health monitoring and remote music control, with OpenAPI docs.",
+    tags: ["Health check", "Music control", "OpenAPI"],
   },
-]
+];
 
 export default function HomePage() {
-  const [version, setVersion] = useState<string>('...')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setVersion(d.version as string))
-      .catch(() => setVersion('?'))
-  }, [])
+  const { data: health, isError: healthError } = useGetHealthQuery();
+  const backendVersion = healthError ? "?" : (health?.version ?? "...");
 
   return (
     <main className="min-h-screen flex items-center justify-center px-4 py-8">
@@ -54,18 +60,26 @@ export default function HomePage() {
           <CardBody className="px-10 pt-10 pb-8">
             {/* Header */}
             <header className="text-center mb-8">
-              <img
+              <Image
                 className="w-[140px] mx-auto mb-5 drop-shadow-[0_0_28px_rgba(240,136,62,0.12)]"
                 src="/assets/logo.png"
                 alt="FORNOXYS"
+                width={140}
+                height={140}
               />
               <h1 className="font-syne text-[1.8rem] font-extrabold text-text1 tracking-tight leading-tight">
                 Fegod Discord Bot
               </h1>
-              <Badge variant="version" className="mt-2 mb-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
-                v{version}
-              </Badge>
+              <div className="flex items-center justify-center gap-1.5 mt-2 mb-4">
+                <Badge variant="version">
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
+                  frontend v{frontendVersion}
+                </Badge>
+                <Badge variant="version">
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--tw-shadow-color)] [--tw-shadow-color:#f0883e] shrink-0" />
+                  backend v{backendVersion}
+                </Badge>
+              </div>
               <p className="text-[0.88rem] leading-relaxed text-text2">
                 A Discord bot and webhook gateway for FORNOXYS —<br />
                 slash commands, status alerts, music, and a REST API.
@@ -87,7 +101,9 @@ export default function HomePage() {
                       {f.title}
                     </span>
                   </div>
-                  <p className="text-[0.78rem] leading-relaxed text-text1 mb-2.5">{f.desc}</p>
+                  <p className="text-[0.78rem] leading-relaxed text-text1 mb-2.5">
+                    {f.desc}
+                  </p>
                   <div className="flex flex-wrap gap-1">
                     {f.tags.map((t) => (
                       <span
@@ -110,7 +126,7 @@ export default function HomePage() {
             {/* CTAs */}
             <div className="flex gap-2.5 mb-7 max-[480px]:flex-col">
               <Button asChild variant="primary" className="flex-1">
-                <Link href="/api/redoc">
+                <Link href={`${backendUrl}/api/docs`}>
                   <BookOpen size={13} />
                   API Documentation
                 </Link>
@@ -127,15 +143,19 @@ export default function HomePage() {
 
             <SiteFooter
               links={[
-                { href: 'https://github.com/FORNOXYS/Fegod-Discord-bot', label: 'GitHub', external: true },
-                { href: '/api/health', label: 'Health' },
-                { href: '/tos', label: 'Terms' },
-                { href: '/privacy', label: 'Privacy' },
+                {
+                  href: "https://github.com/FORNOXYS/Fegod",
+                  label: "GitHub",
+                  external: true,
+                },
+                { href: `${backendUrl}/api/health`, label: "Health" },
+                { href: "/tos", label: "Terms" },
+                { href: "/privacy", label: "Privacy" },
               ]}
             />
           </CardBody>
         </Card>
       </div>
     </main>
-  )
+  );
 }

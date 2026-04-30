@@ -1,0 +1,21 @@
+[package]
+name = "fegod-discord"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+fegod-core = {workspace = true}
+anyhow = {workspace = true}
+axum = {workspace = true}
+chrono = {workspace = true}
+jsonwebtoken = {workspace = true}
+lavalink-rs = {workspace = true}
+poise = {workspace = true}
+reqwest = {workspace = true}
+serde = {workspace = true}
+serde_json = {workspace = true}
+serenity = {workspace = true}
+songbird = {workspace = true}
+tokio = {workspace = true}
+tracing = {workspace = true}
+utoipa = {workspace = true}
