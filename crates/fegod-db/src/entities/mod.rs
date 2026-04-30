@@ -1,3 +1,4 @@
+pub mod audit_log;
 pub mod feature_flag;
 pub mod oauth_account;
 pub mod permission;
@@ -8,6 +9,7 @@ pub mod user;
 pub mod user_role;
 
 pub mod prelude {
+    pub use super::audit_log::Entity as AuditLog;
     pub use super::feature_flag::Entity as FeatureFlag;
     pub use super::oauth_account::Entity as OauthAccount;
     pub use super::permission::Entity as Permission;

@@ -8,6 +8,7 @@ import {
   Flag,
   Key,
   LogOut,
+  ScrollText,
   Settings as SettingsIcon,
   Shield,
   ShieldCheck,
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/admin/permissions", label: "Permissions", icon: Key },
   { href: "/admin/flags", label: "Feature flags", icon: Flag },
   { href: "/admin/settings", label: "Settings", icon: SettingsIcon },
+  { href: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

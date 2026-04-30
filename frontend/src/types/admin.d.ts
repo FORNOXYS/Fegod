@@ -89,3 +89,21 @@ interface AdminSettingPatch {
   value?: JsonValue;
   description?: string | null;
 }
+
+interface AdminAuditEntry {
+  id: number;
+  user_id: number | null;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  metadata: JsonValue | null;
+  created_at: string;
+}
+
+interface AdminAuditQuery {
+  limit?: number;
+  offset?: number;
+  target_type?: string;
+  action?: string;
+  user_id?: number;
+}

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
-use crate::AppState;
+use crate::{audit, AppState};
 
 #[derive(Serialize)]
 pub(super) struct UserListItem {
@@ -124,6 +124,13 @@ async fn patch_user(
         .await?
         .ok_or_else(|| AuthError::BadRequest("user not found".into()))?;
 
+    let snapshot = serde_json::json!({
+        "display_name": input.display_name,
+        "email": input.email,
+        "is_active": input.is_active,
+        "is_superuser": input.is_superuser,
+    });
+
     let mut active: user::ActiveModel = target.into();
     if let Some(d) = input.display_name {
         active.display_name = Set(d);
@@ -139,6 +146,16 @@ async fn patch_user(
     }
     active.updated_at = Set(Utc::now().fixed_offset());
     active.update(&state.db).await?;
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "user.update",
+        "user",
+        Some(id),
+        Some(snapshot),
+    )
+    .await;
 
     get_one(State(state), Extension(actor), Path(id)).await
 }
@@ -158,7 +175,19 @@ async fn delete_user(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("user not found".into()))?;
+    let target_username = target.username.clone();
     target.delete(&state.db).await?;
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "user.delete",
+        "user",
+        Some(id),
+        Some(serde_json::json!({ "username": target_username })),
+    )
+    .await;
+
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -201,6 +230,16 @@ async fn set_roles(
             .exec(&state.db)
             .await?;
     }
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "user.set_roles",
+        "user",
+        Some(id),
+        Some(serde_json::json!({ "role_ids": input.role_ids })),
+    )
+    .await;
 
     get_one(State(state), Extension(actor), Path(id)).await
 }

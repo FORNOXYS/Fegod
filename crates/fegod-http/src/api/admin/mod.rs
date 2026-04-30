@@ -2,6 +2,7 @@
 //! `auth::require_auth` middleware (`admin.access`); each handler additionally
 //! checks the resource-specific permission (`users.read`, `flags.write`, ...).
 
+mod audit;
 mod flags;
 mod permissions;
 mod roles;
@@ -19,4 +20,5 @@ pub fn routes() -> Router<AppState> {
         .nest("/permissions", permissions::routes())
         .nest("/flags", flags::routes())
         .nest("/settings", settings::routes())
+        .nest("/audit", audit::routes())
 }

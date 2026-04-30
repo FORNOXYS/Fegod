@@ -10,7 +10,7 @@ use serde_json::Value as JsonValue;
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
-use crate::AppState;
+use crate::{audit, AppState};
 
 #[derive(Serialize)]
 pub(super) struct SettingDto {
@@ -103,6 +103,15 @@ async fn create(
         .refresh_setting(&state.db, &m.key)
         .await
         .map_err(AuthError::Internal)?;
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "setting.create",
+        "setting",
+        Some(m.id),
+        Some(serde_json::json!({ "key": m.key })),
+    )
+    .await;
     Ok(Json(m.into()))
 }
 
@@ -117,6 +126,10 @@ async fn patch_setting(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("setting not found".into()))?;
+    let snapshot = serde_json::json!({
+        "value": input.value,
+        "description": input.description,
+    });
     let mut active: setting::ActiveModel = target.into();
     if let Some(v) = input.value {
         active.value = Set(v);
@@ -132,6 +145,17 @@ async fn patch_setting(
         .refresh_setting(&state.db, &m.key)
         .await
         .map_err(AuthError::Internal)?;
+    let mut snapshot = snapshot;
+    snapshot["key"] = serde_json::Value::String(m.key.clone());
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "setting.update",
+        "setting",
+        Some(m.id),
+        Some(snapshot),
+    )
+    .await;
     Ok(Json(m.into()))
 }
 
@@ -152,5 +176,14 @@ async fn delete_setting(
         .refresh_setting(&state.db, &key)
         .await
         .map_err(AuthError::Internal)?;
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "setting.delete",
+        "setting",
+        Some(id),
+        Some(serde_json::json!({ "key": key })),
+    )
+    .await;
     Ok(StatusCode::NO_CONTENT)
 }

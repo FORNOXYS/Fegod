@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
-use crate::AppState;
+use crate::{audit, AppState};
 
 #[derive(Serialize)]
 pub(super) struct RoleDto {
@@ -119,6 +119,16 @@ async fn create(
     .insert(&state.db)
     .await?;
 
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "role.create",
+        "role",
+        Some(m.id),
+        Some(serde_json::json!({ "name": m.name })),
+    )
+    .await;
+
     Ok(Json(RoleDto {
         id: m.id,
         name: m.name,
@@ -138,6 +148,10 @@ async fn patch_role(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("role not found".into()))?;
+    let snapshot = serde_json::json!({
+        "name": input.name,
+        "description": input.description,
+    });
     let mut active: role::ActiveModel = target.into();
     if let Some(name) = input.name {
         active.name = Set(name);
@@ -147,6 +161,17 @@ async fn patch_role(
     }
     active.updated_at = Set(Utc::now().fixed_offset());
     active.update(&state.db).await?;
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "role.update",
+        "role",
+        Some(id),
+        Some(snapshot),
+    )
+    .await;
+
     get_one(State(state), Extension(actor), Path(id)).await
 }
 
@@ -165,7 +190,19 @@ async fn delete_role(
             "the admin role is system-managed and cannot be deleted".into(),
         ));
     }
+    let role_name = target.name.clone();
     target.delete(&state.db).await?;
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "role.delete",
+        "role",
+        Some(id),
+        Some(serde_json::json!({ "name": role_name })),
+    )
+    .await;
+
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -211,6 +248,16 @@ async fn set_permissions(
             .exec(&state.db)
             .await?;
     }
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "role.set_permissions",
+        "role",
+        Some(id),
+        Some(serde_json::json!({ "permission_ids": input.permission_ids })),
+    )
+    .await;
 
     get_one(State(state), Extension(actor), Path(id)).await
 }

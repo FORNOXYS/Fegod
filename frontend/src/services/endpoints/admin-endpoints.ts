@@ -137,6 +137,15 @@ export const adminEndpoints = api.injectEndpoints({
       query: (id) => ({ url: `/admin/settings/${id}`, method: "DELETE" }),
       invalidatesTags: ["Settings"],
     }),
+
+    // ── Audit ─────────────────────────────────────────────────────
+    listAudit: build.query<AdminAuditEntry[], AdminAuditQuery | void>({
+      query: (params) => ({
+        url: "/admin/audit",
+        params: params ?? undefined,
+      }),
+      providesTags: ["Audit"],
+    }),
   }),
 });
 
@@ -159,4 +168,5 @@ export const {
   useCreateSettingMutation,
   usePatchSettingMutation,
   useDeleteSettingMutation,
+  useListAuditQuery,
 } = adminEndpoints;

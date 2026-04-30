@@ -10,7 +10,7 @@ use serde_json::Value as JsonValue;
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
-use crate::AppState;
+use crate::{audit, AppState};
 
 #[derive(Serialize)]
 pub(super) struct FlagDto {
@@ -107,6 +107,15 @@ async fn create(
         .refresh_flag(&state.db, &m.key)
         .await
         .map_err(AuthError::Internal)?;
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "flag.create",
+        "flag",
+        Some(m.id),
+        Some(serde_json::json!({ "key": m.key, "enabled": m.enabled })),
+    )
+    .await;
     Ok(Json(m.into()))
 }
 
@@ -121,6 +130,11 @@ async fn patch_flag(
         .one(&state.db)
         .await?
         .ok_or_else(|| AuthError::BadRequest("flag not found".into()))?;
+    let snapshot = serde_json::json!({
+        "enabled": input.enabled,
+        "description": input.description,
+        "payload": input.payload,
+    });
     let mut active: feature_flag::ActiveModel = target.into();
     if let Some(v) = input.enabled {
         active.enabled = Set(v);
@@ -139,6 +153,17 @@ async fn patch_flag(
         .refresh_flag(&state.db, &m.key)
         .await
         .map_err(AuthError::Internal)?;
+    let mut snapshot = snapshot;
+    snapshot["key"] = serde_json::Value::String(m.key.clone());
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "flag.update",
+        "flag",
+        Some(m.id),
+        Some(snapshot),
+    )
+    .await;
     Ok(Json(m.into()))
 }
 
@@ -159,5 +184,14 @@ async fn delete_flag(
         .refresh_flag(&state.db, &key)
         .await
         .map_err(AuthError::Internal)?;
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "flag.delete",
+        "flag",
+        Some(id),
+        Some(serde_json::json!({ "key": key })),
+    )
+    .await;
     Ok(StatusCode::NO_CONTENT)
 }

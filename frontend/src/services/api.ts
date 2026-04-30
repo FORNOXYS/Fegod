@@ -16,6 +16,7 @@ export const api = createApi({
     "Permissions",
     "Flags",
     "Settings",
+    "Audit",
   ],
   endpoints: () => ({}),
 });
