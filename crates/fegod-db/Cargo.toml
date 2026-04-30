@@ -1,0 +1,14 @@
+[package]
+name = "fegod-db"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow = {workspace = true}
+async-trait = {workspace = true}
+chrono = {workspace = true}
+sea-orm = {workspace = true}
+sea-orm-migration = {workspace = true}
+serde = {workspace = true}
+serde_json = {workspace = true}
+tracing = {workspace = true}

@@ -1,8 +1,12 @@
+use fegod_db::DatabaseConnection;
 use lavalink_rs::prelude::LavalinkClient;
+use oauth2::basic::BasicClient;
 use reqwest::Client;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
+
+use crate::auth::AuthConfig;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -18,4 +22,12 @@ pub struct AppState {
     /// Lavalink handle — populated by the bot once it connects. `/api/music/*`
     /// returns 503 until then.
     pub lavalink: Arc<OnceLock<LavalinkClient>>,
+    /// Database connection (Postgres via SeaORM).
+    pub db: DatabaseConnection,
+    /// OAuth and authorization config (allowed Discord IDs, bootstrap admin, etc).
+    pub auth: Arc<AuthConfig>,
+    /// Discord OAuth client, present if `DISCORD_OAUTH_CLIENT_ID` and secret are set.
+    pub discord_oauth: Option<Arc<BasicClient>>,
+    /// GitHub OAuth client, present if `GITHUB_OAUTH_CLIENT_ID` and secret are set.
+    pub github_oauth: Option<Arc<BasicClient>>,
 }
