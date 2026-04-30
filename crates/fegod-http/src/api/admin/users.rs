@@ -8,6 +8,7 @@ use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use utoipa::{OpenApi, ToSchema};
 
 use super::util::ensure_perm;
 use crate::auth::{
@@ -16,7 +17,7 @@ use crate::auth::{
 };
 use crate::{audit, AppState};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub(super) struct UserListItem {
     id: i64,
     username: Option<String>,
@@ -28,7 +29,7 @@ pub(super) struct UserListItem {
     role_ids: Vec<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct UserPatch {
     display_name: Option<Option<String>>,
     email: Option<Option<String>>,
@@ -36,12 +37,12 @@ pub(super) struct UserPatch {
     is_superuser: Option<bool>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct SetRolesInput {
     role_ids: Vec<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct CreateUserInput {
     username: String,
     password: String,
@@ -52,6 +53,14 @@ pub(super) struct CreateUserInput {
     role_ids: Option<Vec<i64>>,
 }
 
+#[derive(OpenApi)]
+#[openapi(
+    paths(create, list, get_one, patch_user, delete_user, set_roles),
+    components(schemas(UserListItem, UserPatch, SetRolesInput, CreateUserInput)),
+    tags((name = "Admin: Users", description = "User accounts and role assignments"))
+)]
+pub(super) struct ApiDoc;
+
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(create))
@@ -59,6 +68,17 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/:id/roles", put(set_roles))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/admin/users",
+    request_body = CreateUserInput,
+    responses(
+        (status = 200, description = "User created", body = UserListItem),
+        (status = 400, description = "Validation error"),
+        (status = 403, description = "Missing users.write permission"),
+    ),
+    tag = "Admin: Users"
+)]
 async fn create(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -145,6 +165,15 @@ async fn create(
     get_one(State(state), Extension(actor), Path(new_id)).await
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/users",
+    responses(
+        (status = 200, description = "List of users", body = [UserListItem]),
+        (status = 403, description = "Missing users.read permission"),
+    ),
+    tag = "Admin: Users"
+)]
 async fn list(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
@@ -176,6 +205,16 @@ async fn list(
     Ok(Json(items))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/users/{id}",
+    params(("id" = i64, Path, description = "User ID")),
+    responses(
+        (status = 200, description = "Single user", body = UserListItem),
+        (status = 400, description = "User not found"),
+    ),
+    tag = "Admin: Users"
+)]
 async fn get_one(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
@@ -205,6 +244,14 @@ async fn get_one(
     }))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/admin/users/{id}",
+    params(("id" = i64, Path, description = "User ID")),
+    request_body = UserPatch,
+    responses((status = 200, description = "Updated user", body = UserListItem)),
+    tag = "Admin: Users"
+)]
 async fn patch_user(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -260,6 +307,13 @@ async fn patch_user(
     get_one(State(state), Extension(actor), Path(id)).await
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/admin/users/{id}",
+    params(("id" = i64, Path, description = "User ID")),
+    responses((status = 204, description = "User deleted")),
+    tag = "Admin: Users"
+)]
 async fn delete_user(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -291,6 +345,14 @@ async fn delete_user(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    put,
+    path = "/api/admin/users/{id}/roles",
+    params(("id" = i64, Path, description = "User ID")),
+    request_body = SetRolesInput,
+    responses((status = 200, description = "Updated user", body = UserListItem)),
+    tag = "Admin: Users"
+)]
 async fn set_roles(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,

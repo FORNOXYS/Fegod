@@ -26,5 +26,6 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     use utoipa::OpenApi;
     let mut doc = health::ApiDoc::openapi();
     doc.merge(music::ApiDoc::openapi());
+    doc.merge(admin::api_doc());
     doc
 }

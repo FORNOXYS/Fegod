@@ -5,18 +5,20 @@ use fegod_db::entities::audit_log;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
+use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
 use crate::AppState;
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub(super) struct AuditEntry {
     id: i64,
     user_id: Option<i64>,
     action: String,
     target_type: String,
     target_id: Option<i64>,
+    #[schema(value_type = Object)]
     metadata: Option<JsonValue>,
     created_at: chrono::DateTime<chrono::FixedOffset>,
 }
@@ -35,7 +37,7 @@ impl From<audit_log::Model> for AuditEntry {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub(super) struct ListParams {
     /// Max rows to return (1..=500). Defaults to 100.
     limit: Option<u64>,
@@ -49,10 +51,25 @@ pub(super) struct ListParams {
     user_id: Option<i64>,
 }
 
+#[derive(OpenApi)]
+#[openapi(
+    paths(list),
+    components(schemas(AuditEntry)),
+    tags((name = "Admin: Audit", description = "Append-only audit log of admin mutations"))
+)]
+pub(super) struct ApiDoc;
+
 pub(super) fn routes() -> Router<AppState> {
     Router::new().route("/", get(list))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/audit",
+    params(ListParams),
+    responses((status = 200, description = "Audit entries, newest first", body = [AuditEntry])),
+    tag = "Admin: Audit"
+)]
 async fn list(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,

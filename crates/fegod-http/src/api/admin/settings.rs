@@ -7,15 +7,17 @@ use fegod_db::entities::setting;
 use sea_orm::{ActiveModelTrait, EntityTrait, ModelTrait, Set};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
+use utoipa::{OpenApi, ToSchema};
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
 use crate::{audit, AppState};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub(super) struct SettingDto {
     id: i64,
     key: String,
+    #[schema(value_type = Object)]
     value: JsonValue,
     description: Option<String>,
     updated_by_user_id: Option<i64>,
@@ -35,18 +37,28 @@ impl From<setting::Model> for SettingDto {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct SettingCreate {
     key: String,
+    #[schema(value_type = Object)]
     value: JsonValue,
     description: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct SettingPatch {
+    #[schema(value_type = Object)]
     value: Option<JsonValue>,
     description: Option<Option<String>>,
 }
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(list, get_one, create, patch_setting, delete_setting),
+    components(schemas(SettingDto, SettingCreate, SettingPatch)),
+    tags((name = "Admin: Settings", description = "Key/value system settings"))
+)]
+pub(super) struct ApiDoc;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new().route("/", get(list).post(create)).route(
@@ -55,6 +67,12 @@ pub(super) fn routes() -> Router<AppState> {
     )
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/settings",
+    responses((status = 200, description = "List of settings", body = [SettingDto])),
+    tag = "Admin: Settings"
+)]
 async fn list(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -64,6 +82,13 @@ async fn list(
     Ok(Json(rows.into_iter().map(Into::into).collect()))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/settings/{id}",
+    params(("id" = i64, Path, description = "Setting ID")),
+    responses((status = 200, description = "Single setting", body = SettingDto)),
+    tag = "Admin: Settings"
+)]
 async fn get_one(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -77,6 +102,13 @@ async fn get_one(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/admin/settings",
+    request_body = SettingCreate,
+    responses((status = 200, description = "Setting created", body = SettingDto)),
+    tag = "Admin: Settings"
+)]
 async fn create(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -115,6 +147,14 @@ async fn create(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/admin/settings/{id}",
+    params(("id" = i64, Path, description = "Setting ID")),
+    request_body = SettingPatch,
+    responses((status = 200, description = "Updated setting", body = SettingDto)),
+    tag = "Admin: Settings"
+)]
 async fn patch_setting(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -159,6 +199,13 @@ async fn patch_setting(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/admin/settings/{id}",
+    params(("id" = i64, Path, description = "Setting ID")),
+    responses((status = 204, description = "Setting deleted")),
+    tag = "Admin: Settings"
+)]
 async fn delete_setting(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,

@@ -12,6 +12,7 @@ mod util;
 
 use crate::AppState;
 use axum::Router;
+use utoipa::OpenApi;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -21,4 +22,14 @@ pub fn routes() -> Router<AppState> {
         .nest("/flags", flags::routes())
         .nest("/settings", settings::routes())
         .nest("/audit", audit::routes())
+}
+
+pub fn api_doc() -> utoipa::openapi::OpenApi {
+    let mut doc = users::ApiDoc::openapi();
+    doc.merge(roles::ApiDoc::openapi());
+    doc.merge(permissions::ApiDoc::openapi());
+    doc.merge(flags::ApiDoc::openapi());
+    doc.merge(settings::ApiDoc::openapi());
+    doc.merge(audit::ApiDoc::openapi());
+    doc
 }

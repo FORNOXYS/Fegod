@@ -8,12 +8,13 @@ use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use utoipa::{OpenApi, ToSchema};
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
 use crate::{audit, AppState};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub(super) struct RoleDto {
     id: i64,
     name: String,
@@ -21,22 +22,30 @@ pub(super) struct RoleDto {
     permission_ids: Vec<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct RoleCreate {
     name: String,
     description: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct RolePatch {
     name: Option<String>,
     description: Option<Option<String>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct SetPermissionsInput {
     permission_ids: Vec<i64>,
 }
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(list, get_one, create, patch_role, delete_role, set_permissions),
+    components(schemas(RoleDto, RoleCreate, RolePatch, SetPermissionsInput)),
+    tags((name = "Admin: Roles", description = "Roles and their permission grants"))
+)]
+pub(super) struct ApiDoc;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
@@ -45,6 +54,12 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/:id/permissions", put(set_permissions))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/roles",
+    responses((status = 200, description = "List of roles", body = [RoleDto])),
+    tag = "Admin: Roles"
+)]
 async fn list(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -74,6 +89,13 @@ async fn list(
     Ok(Json(items))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/roles/{id}",
+    params(("id" = i64, Path, description = "Role ID")),
+    responses((status = 200, description = "Single role", body = RoleDto)),
+    tag = "Admin: Roles"
+)]
 async fn get_one(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -99,6 +121,13 @@ async fn get_one(
     }))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/admin/roles",
+    request_body = RoleCreate,
+    responses((status = 200, description = "Role created", body = RoleDto)),
+    tag = "Admin: Roles"
+)]
 async fn create(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -137,6 +166,14 @@ async fn create(
     }))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/admin/roles/{id}",
+    params(("id" = i64, Path, description = "Role ID")),
+    request_body = RolePatch,
+    responses((status = 200, description = "Updated role", body = RoleDto)),
+    tag = "Admin: Roles"
+)]
 async fn patch_role(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -175,6 +212,13 @@ async fn patch_role(
     get_one(State(state), Extension(actor), Path(id)).await
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/admin/roles/{id}",
+    params(("id" = i64, Path, description = "Role ID")),
+    responses((status = 204, description = "Role deleted")),
+    tag = "Admin: Roles"
+)]
 async fn delete_role(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -206,6 +250,14 @@ async fn delete_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    put,
+    path = "/api/admin/roles/{id}/permissions",
+    params(("id" = i64, Path, description = "Role ID")),
+    request_body = SetPermissionsInput,
+    responses((status = 200, description = "Updated role", body = RoleDto)),
+    tag = "Admin: Roles"
+)]
 async fn set_permissions(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,

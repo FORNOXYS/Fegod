@@ -7,17 +7,19 @@ use fegod_db::entities::feature_flag;
 use sea_orm::{ActiveModelTrait, EntityTrait, ModelTrait, Set};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
+use utoipa::{OpenApi, ToSchema};
 
 use super::util::ensure_perm;
 use crate::auth::{AuthError, CurrentUser};
 use crate::{audit, AppState};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub(super) struct FlagDto {
     id: i64,
     key: String,
     enabled: bool,
     description: Option<String>,
+    #[schema(value_type = Object)]
     payload: Option<JsonValue>,
     updated_by_user_id: Option<i64>,
     updated_at: chrono::DateTime<chrono::FixedOffset>,
@@ -37,20 +39,30 @@ impl From<feature_flag::Model> for FlagDto {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct FlagCreate {
     key: String,
     enabled: Option<bool>,
     description: Option<String>,
+    #[schema(value_type = Object)]
     payload: Option<JsonValue>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub(super) struct FlagPatch {
     enabled: Option<bool>,
     description: Option<Option<String>>,
+    #[schema(value_type = Object)]
     payload: Option<Option<JsonValue>>,
 }
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(list, get_one, create, patch_flag, delete_flag),
+    components(schemas(FlagDto, FlagCreate, FlagPatch)),
+    tags((name = "Admin: Flags", description = "Feature flag administration"))
+)]
+pub(super) struct ApiDoc;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
@@ -58,6 +70,12 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/:id", get(get_one).patch(patch_flag).delete(delete_flag))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/flags",
+    responses((status = 200, description = "List of feature flags", body = [FlagDto])),
+    tag = "Admin: Flags"
+)]
 async fn list(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -67,6 +85,13 @@ async fn list(
     Ok(Json(rows.into_iter().map(Into::into).collect()))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/admin/flags/{id}",
+    params(("id" = i64, Path, description = "Flag ID")),
+    responses((status = 200, description = "Single flag", body = FlagDto)),
+    tag = "Admin: Flags"
+)]
 async fn get_one(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -80,6 +105,13 @@ async fn get_one(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/admin/flags",
+    request_body = FlagCreate,
+    responses((status = 200, description = "Flag created", body = FlagDto)),
+    tag = "Admin: Flags"
+)]
 async fn create(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -119,6 +151,14 @@ async fn create(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/admin/flags/{id}",
+    params(("id" = i64, Path, description = "Flag ID")),
+    request_body = FlagPatch,
+    responses((status = 200, description = "Updated flag", body = FlagDto)),
+    tag = "Admin: Flags"
+)]
 async fn patch_flag(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
@@ -167,6 +207,13 @@ async fn patch_flag(
     Ok(Json(m.into()))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/admin/flags/{id}",
+    params(("id" = i64, Path, description = "Flag ID")),
+    responses((status = 204, description = "Flag deleted")),
+    tag = "Admin: Flags"
+)]
 async fn delete_flag(
     State(state): State<AppState>,
     Extension(actor): Extension<CurrentUser>,
