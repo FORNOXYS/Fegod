@@ -7,6 +7,14 @@ export const adminEndpoints = api.injectEndpoints({
       query: () => "/admin/users",
       providesTags: ["Users"],
     }),
+    createUser: build.mutation<AdminUser, AdminUserCreate>({
+      query: (body) => ({
+        url: "/admin/users",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Users"],
+    }),
     patchUser: build.mutation<
       AdminUser,
       { id: number; body: AdminUserPatch }
@@ -151,6 +159,7 @@ export const adminEndpoints = api.injectEndpoints({
 
 export const {
   useListUsersQuery,
+  useCreateUserMutation,
   usePatchUserMutation,
   useDeleteUserMutation,
   useSetUserRolesMutation,

@@ -13,6 +13,7 @@ mod session;
 pub use config::{build_oauth_clients, AuthConfig};
 pub use error::AuthError;
 pub use middleware::{require_auth, CurrentUser};
+pub use password::{hash_password, verify_password};
 pub use router::{api_doc, routes};
-pub use service::has_permission;
+pub use service::{create_local_user, find_user_by_username, has_permission, promote_to_superuser};
 pub use session::SESSION_USER_KEY;

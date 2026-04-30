@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use super::util::ensure_perm;
-use crate::auth::{AuthError, CurrentUser};
+use crate::auth::{
+    create_local_user, find_user_by_username, hash_password, promote_to_superuser, AuthError,
+    CurrentUser,
+};
 use crate::{audit, AppState};
 
 #[derive(Serialize)]
@@ -38,11 +41,108 @@ pub(super) struct SetRolesInput {
     role_ids: Vec<i64>,
 }
 
+#[derive(Deserialize)]
+pub(super) struct CreateUserInput {
+    username: String,
+    password: String,
+    display_name: Option<String>,
+    email: Option<String>,
+    is_active: Option<bool>,
+    is_superuser: Option<bool>,
+    role_ids: Option<Vec<i64>>,
+}
+
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/", get(list))
+        .route("/", get(list).post(create))
         .route("/:id", get(get_one).patch(patch_user).delete(delete_user))
         .route("/:id/roles", put(set_roles))
+}
+
+async fn create(
+    State(state): State<AppState>,
+    Extension(actor): Extension<CurrentUser>,
+    Json(input): Json<CreateUserInput>,
+) -> Result<Json<UserListItem>, AuthError> {
+    ensure_perm(&state, &actor, "users.write").await?;
+
+    if input.username.trim().is_empty() {
+        return Err(AuthError::BadRequest("username is required".into()));
+    }
+    if input.password.len() < 8 {
+        return Err(AuthError::BadRequest(
+            "password must be at least 8 characters".into(),
+        ));
+    }
+
+    if find_user_by_username(&state.db, &input.username)
+        .await
+        .map_err(AuthError::Internal)?
+        .is_some()
+    {
+        return Err(AuthError::BadRequest("username already taken".into()));
+    }
+
+    let hash = hash_password(&input.password).map_err(AuthError::Internal)?;
+    let new_user = create_local_user(&state.db, &input.username, &hash)
+        .await
+        .map_err(AuthError::Internal)?;
+    let new_id = new_user.id;
+
+    // Apply optional fields via PATCH-style update.
+    let mut active: user::ActiveModel = new_user.into();
+    if let Some(d) = input.display_name {
+        active.display_name = Set(Some(d));
+    }
+    if let Some(e) = input.email {
+        active.email = Set(Some(e));
+    }
+    if let Some(v) = input.is_active {
+        active.is_active = Set(v);
+    }
+    active.updated_at = Set(Utc::now().fixed_offset());
+    active.update(&state.db).await?;
+
+    if input.is_superuser.unwrap_or(false) {
+        promote_to_superuser(&state.db, new_id)
+            .await
+            .map_err(AuthError::Internal)?;
+    }
+
+    if let Some(role_ids) = input.role_ids {
+        if !role_ids.is_empty() {
+            let now = Utc::now().fixed_offset();
+            let rows: Vec<user_role::ActiveModel> = role_ids
+                .iter()
+                .map(|rid| user_role::ActiveModel {
+                    user_id: Set(new_id),
+                    role_id: Set(*rid),
+                    created_at: Set(now),
+                })
+                .collect();
+            user_role::Entity::insert_many(rows)
+                .on_conflict(
+                    OnConflict::columns([user_role::Column::UserId, user_role::Column::RoleId])
+                        .do_nothing()
+                        .to_owned(),
+                )
+                .do_nothing()
+                .exec(&state.db)
+                .await?;
+        }
+    }
+
+    audit::record(
+        &state.db,
+        Some(actor.0.id),
+        "user.create",
+        "user",
+        Some(new_id),
+        Some(serde_json::json!({ "username": input.username })),
+    )
+    .await;
+
+    get_one(State(state), Extension(actor), Path(new_id)).await
 }
 
 async fn list(

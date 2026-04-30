@@ -16,6 +16,16 @@ interface AdminUserPatch {
   is_superuser?: boolean;
 }
 
+interface AdminUserCreate {
+  username: string;
+  password: string;
+  display_name?: string | null;
+  email?: string | null;
+  is_active?: boolean;
+  is_superuser?: boolean;
+  role_ids?: number[];
+}
+
 interface AdminRole {
   id: number;
   name: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import {
   ToggleRow,
 } from "@/components/admin/form";
 import {
+  useCreateUserMutation,
   useDeleteUserMutation,
   useListRolesQuery,
   useListUsersQuery,
@@ -34,6 +35,7 @@ export default function UsersPage() {
   const { data: users = [], isLoading } = useListUsersQuery();
   const { data: roles = [] } = useListRolesQuery();
   const [editing, setEditing] = useState<AdminUser | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const roleById = useMemo(
     () => Object.fromEntries(roles.map((r) => [r.id, r])),
@@ -45,6 +47,12 @@ export default function UsersPage() {
       <PageHeader
         title="Users"
         description="Manage accounts, role assignments, and superuser status."
+        action={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus size={12} />
+            New user
+          </Button>
+        }
       />
 
       {isLoading ? (
@@ -112,7 +120,148 @@ export default function UsersPage() {
           onClose={() => setEditing(null)}
         />
       )}
+      {creating && (
+        <CreateUserDialog
+          roles={roles}
+          onClose={() => setCreating(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function CreateUserDialog({
+  roles,
+  onClose,
+}: {
+  roles: AdminRole[];
+  onClose: () => void;
+}) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [isSuperuser, setIsSuperuser] = useState(false);
+  const [roleIds, setRoleIds] = useState<number[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [create, createState] = useCreateUserMutation();
+
+  function toggleRole(id: number) {
+    setRoleIds((current) =>
+      current.includes(id)
+        ? current.filter((r) => r !== id)
+        : [...current, id],
+    );
+  }
+
+  async function save() {
+    setError(null);
+    try {
+      await create({
+        username,
+        password,
+        display_name: displayName.trim() === "" ? null : displayName,
+        email: email.trim() === "" ? null : email,
+        is_superuser: isSuperuser,
+        role_ids: roleIds,
+      }).unwrap();
+      onClose();
+    } catch (e) {
+      setError(extractError(e));
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="New user"
+      description="Create a local account; the user can sign in immediately with username + password."
+      footer={
+        <>
+          <Button variant="elevated" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={save} disabled={createState.isLoading}>
+            {createState.isLoading ? "..." : "Create"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <ErrorBanner message={error} />
+        <Field label="Username">
+          <Input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="off"
+          />
+        </Field>
+        <Field
+          label="Password"
+          hint="At least 8 characters. The user can change this themselves later."
+        >
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+          />
+        </Field>
+        <Field label="Display name">
+          <Input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        </Field>
+        <Field label="Email">
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <ToggleRow
+          label="Superuser"
+          description="Bypasses every permission check."
+          checked={isSuperuser}
+          onChange={setIsSuperuser}
+        />
+        {roles.length > 0 && (
+          <div>
+            <div className="text-[0.78rem] font-syne font-bold text-text1 mb-2">
+              Roles
+            </div>
+            <div className="flex flex-col gap-1">
+              {roles.map((r) => (
+                <label
+                  key={r.id}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] hover:bg-elevated cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={roleIds.includes(r.id)}
+                    onChange={() => toggleRole(r.id)}
+                    className="accent-accent"
+                  />
+                  <div>
+                    <div className="text-[0.82rem] text-text1 font-syne font-bold">
+                      {r.name}
+                    </div>
+                    {r.description && (
+                      <div className="text-[0.72rem] text-text3">
+                        {r.description}
+                      </div>
+                    )}
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 
