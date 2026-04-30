@@ -1,3 +1,4 @@
+mod admin;
 mod health;
 mod music;
 
@@ -9,7 +10,8 @@ pub fn routes() -> Router<AppState> {
         "/api",
         Router::new()
             .nest("/health", health::routes())
-            .nest("/music", music::routes()),
+            .nest("/music", music::routes())
+            .nest("/admin", admin::routes()),
     )
 }
 
