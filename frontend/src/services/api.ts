@@ -7,6 +7,15 @@ export const api = createApi({
     baseUrl: `${backendUrl}/api`,
     credentials: "include",
   }),
-  tagTypes: ["Health", "NowPlaying", "Me"],
+  tagTypes: [
+    "Health",
+    "NowPlaying",
+    "Me",
+    "Users",
+    "Roles",
+    "Permissions",
+    "Flags",
+    "Settings",
+  ],
   endpoints: () => ({}),
 });
