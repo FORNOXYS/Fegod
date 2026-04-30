@@ -1,0 +1,22 @@
+[package]
+name = "fegod-http"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+fegod-core = {workspace = true}
+fegod-discord = {workspace = true}
+anyhow = {workspace = true}
+axum = {workspace = true}
+chrono = {workspace = true}
+hmac = {workspace = true}
+lavalink-rs = {workspace = true}
+reqwest = {workspace = true}
+serde = {workspace = true}
+serde_json = {workspace = true}
+serenity = {workspace = true}
+sha2 = {workspace = true}
+tokio = {workspace = true}
+tracing = {workspace = true}
+utoipa = {workspace = true}
+utoipa-redoc = {workspace = true}

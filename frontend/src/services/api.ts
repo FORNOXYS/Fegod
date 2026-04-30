@@ -1,0 +1,9 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { backendUrl } from "@/lib/backend";
+
+export const api = createApi({
+  reducerPath: "api",
+  baseQuery: fetchBaseQuery({ baseUrl: `${backendUrl}/api` }),
+  tagTypes: ["Health", "NowPlaying"],
+  endpoints: () => ({}),
+});
