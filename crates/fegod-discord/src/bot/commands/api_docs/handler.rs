@@ -7,7 +7,7 @@ pub async fn api_docs(ctx: Context<'_>) -> Result<(), Error> {
     let base = ctx.data().public_url.trim_end_matches('/');
     ctx.send(
         poise::CreateReply::default()
-            .content(format!("**API Documentation:** `{base}/api/redoc`"))
+            .content(format!("**API Documentation:** `{base}/api/docs`"))
             .ephemeral(true),
     )
     .await?;

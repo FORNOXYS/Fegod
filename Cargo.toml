@@ -17,8 +17,6 @@ reqwest = {workspace = true}
 tokio = {workspace = true}
 tower-http = {workspace = true}
 tracing = {workspace = true}
-utoipa = {workspace = true}
-utoipa-redoc = {workspace = true}
 
 [workspace]
 members = [
@@ -49,7 +47,7 @@ serenity = {version = "0.12", default-features = false, features = ["client", "g
 sha2 = "0.10"
 songbird = {version = "0.5", features = ["serenity"]}
 tokio = {version = "1", features = ["full"]}
-tower-http = {version = "0.5", features = ["trace"]}
+tower-http = {version = "0.5", features = ["cors", "trace"]}
 tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
 utoipa = {version = "4", features = ["axum_extras", "chrono"]}

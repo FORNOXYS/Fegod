@@ -38,7 +38,7 @@ Incidents and component status changes are rendered as color-coded Discord embed
 | Method | Path                    | Description                                        |
 | ------ | ----------------------- | -------------------------------------------------- |
 | `GET`  | `/`                     | Home page                                          |
-| `GET`  | `/redoc`                | Interactive API documentation (ReDoc UI)           |
+| `GET`  | `/api/docs`             | Interactive API documentation (ReDoc UI)           |
 | `GET`  | `/health`               | Health check (JSON — status, version, timestamp)   |
 | `GET`  | `/favicon.ico`          | FORNOXYS icon                                      |
 | `GET`  | `/assets/logo.png`      | FORNOXYS horizontal logo                           |

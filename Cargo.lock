@@ -693,8 +693,6 @@ dependencies = [
  "tokio",
  "tower-http 0.5.2",
  "tracing",
- "utoipa",
- "utoipa-redoc",
 ]
 
 [[package]]
@@ -745,6 +743,7 @@ dependencies = [
  "tokio",
  "tracing",
  "utoipa",
+ "utoipa-redoc",
 ]
 
 [[package]]

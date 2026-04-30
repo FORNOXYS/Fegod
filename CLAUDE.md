@@ -44,7 +44,7 @@ bun run lint
 ./scripts/deploy.sh v1.2.0             # checkout tag, full deploy
 ```
 
-**Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes, and `/api/*` + `/webhook/*` are proxied to the Rust binary on `:8080`. Override the proxy target with `BACKEND_URL=http://...` in `frontend/.env`.
+**Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes. The browser calls the Rust binary on `:8080` directly (the backend has a permissive `CorsLayer`). Set `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env` to point at a non-default backend.
 
 To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` (direct) or `http://localhost:3000/webhook/claude` (via Next.js proxy) with an Atlassian Statuspage JSON body.
 
@@ -76,8 +76,8 @@ The repo has two env files: backend at `.env` (required) and frontend at `fronte
 
 | Variable           | Required | Default                  | Description                                                              |
 | ------------------ | -------- | ------------------------ | ------------------------------------------------------------------------ |
-| `BACKEND_URL`      | No       | `http://localhost:8080`  | Where `next dev` proxies `/api/*` and `/webhook/*`. Dev-only.            |
-| `NEXT_PUBLIC_*`    | No       | —                        | Any browser-exposed vars (analytics keys, etc.). Baked in at build time. |
+| `NEXT_PUBLIC_BACKEND_URL` | No | `http://localhost:8080` | Backend base URL the browser hits for `/api/*` and `/api/docs`. Baked in at build time. Set to `""` for same-origin (nginx) deploys. |
+| `NEXT_PUBLIC_*`    | No       | —                        | Any other browser-exposed vars (analytics keys, etc.). Baked in at build time. |
 
 ## Architecture
 
@@ -89,7 +89,7 @@ The binary runs two concurrent tasks via `tokio::select!`:
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 ```
-GET  /api/redoc                          →  utoipa_redoc (OpenAPI UI)
+GET  /api/docs                           →  utoipa_redoc (OpenAPI UI)
 POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
 POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
 GET  /api/health                        →  http::api::health::handler::health
@@ -182,7 +182,7 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + shadcn-s
       site-footer.tsx       — shared footer component
     lib/
       utils.ts              — cn() helper (clsx + tailwind-merge)
-  next.config.ts            — dev: rewrites /api & /webhook to BACKEND_URL; prod: output 'export' → frontend/out/
+  next.config.ts            — prod: output 'export' → frontend/out/. (No dev proxy — browser calls backend directly via NEXT_PUBLIC_BACKEND_URL.)
   tailwind.config.ts        — custom color tokens matching the design system
 ```
 

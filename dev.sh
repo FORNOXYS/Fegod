@@ -2,7 +2,7 @@
 # Local dev launcher — run from project root.
 # Usage:
 #   ./dev.sh                  — backend (cargo run) + frontend (next dev) in parallel
-#   ./dev.sh --frontend-only  — frontend only on :3000 (proxies /api & /webhook to BACKEND_URL)
+#   ./dev.sh --frontend-only  — frontend only on :3000 (browser calls backend at NEXT_PUBLIC_BACKEND_URL)
 #   ./dev.sh --backend-only   — backend only on :8080 (cargo run)
 set -euo pipefail
 

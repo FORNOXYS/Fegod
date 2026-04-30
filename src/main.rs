@@ -1,4 +1,3 @@
-use axum::Router;
 use fegod_core::{env, logging};
 use fegod_discord::BotConfig;
 use fegod_http::{AppState as HttpState, HttpConfig};
@@ -6,18 +5,8 @@ use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
+use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
-use utoipa::OpenApi;
-use utoipa_redoc::{Redoc, Servable};
-
-#[derive(OpenApi)]
-#[openapi(info(
-    title = "Fegod",
-    version = "0.0.0",
-    description = "Discord bot and webhook gateway for FORNOXYS.",
-    contact(name = "FORNOXYS", url = "https://github.com/FORNOXYS/Fegod")
-))]
-struct ApiDoc;
 
 #[tokio::main]
 async fn main() {
@@ -46,18 +35,13 @@ async fn main() {
         lavalink: Arc::clone(&lavalink_handle),
     };
 
-    let mut api_doc = ApiDoc::openapi();
-    api_doc.info.version = env!("CARGO_PKG_VERSION").to_string();
-    api_doc.merge(fegod_http::api_doc());
-
-    let app = Router::new()
-        .merge(Redoc::with_url("/api/redoc", api_doc))
-        .merge(fegod_http::build_router(http_state))
+    let app = fegod_http::build_router(http_state)
+        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("HTTP server listening on http://{}", addr);
-    tracing::info!("ReDoc UI available at http://{}/api/redoc", addr);
+    tracing::info!("ReDoc UI available at http://{}/api/docs", addr);
 
     let http_task = tokio::spawn(async move {
         let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
