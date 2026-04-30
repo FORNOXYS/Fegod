@@ -1,6 +1,6 @@
 [package]
-name = "fegod"
 edition.workspace = true
+name = "fegod"
 version.workspace = true
 
 [[bin]]
@@ -8,11 +8,11 @@ name = "fegod"
 path = "src/main.rs"
 
 [dependencies]
-fegod-core = {workspace = true}
-fegod-http = {workspace = true}
-fegod-discord = {workspace = true}
 anyhow = {workspace = true}
 axum = {workspace = true}
+fegod-core = {workspace = true}
+fegod-discord = {workspace = true}
+fegod-http = {workspace = true}
 reqwest = {workspace = true}
 tokio = {workspace = true}
 tower-http = {workspace = true}
@@ -20,22 +20,25 @@ tracing = {workspace = true}
 
 [workspace]
 members = [
-    ".",
-    "crates/fegod-core",
-    "crates/fegod-http",
-    "crates/fegod-discord",
+  ".",
+  "crates/fegod-core",
+  "crates/fegod-http",
+  "crates/fegod-discord",
 ]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "4.5.0"
+version = "5.0.0"
 
 [workspace.dependencies]
 anyhow = "1"
 axum = {version = "0.7", features = ["json"]}
 chrono = {version = "0.4", features = ["serde"]}
 dotenvy = "0.15"
+fegod-core = {path = "crates/fegod-core"}
+fegod-discord = {path = "crates/fegod-discord"}
+fegod-http = {path = "crates/fegod-http"}
 hmac = "0.12"
 jsonwebtoken = "9"
 lavalink-rs = {version = "0.15", features = ["serenity", "songbird"]}
@@ -52,9 +55,6 @@ tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
 utoipa = {version = "4", features = ["axum_extras", "chrono"]}
 utoipa-redoc = {version = "4", features = ["axum"]}
-fegod-core = {path = "crates/fegod-core"}
-fegod-http = {path = "crates/fegod-http"}
-fegod-discord = {path = "crates/fegod-discord"}
 
 [patch.crates-io]
 audiopus_sys = {path = "vendor/audiopus_sys"}
