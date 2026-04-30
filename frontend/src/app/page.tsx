@@ -15,7 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardCap } from "@/components/ui/card";
 import { SiteFooter } from "@/components/site-footer";
 import { useGetHealthQuery } from "@/services/endpoints/health-endpoints";
-import { version as frontendVersion } from "../../package.json";
+import pkg from "../../package.json";
+
+const frontendVersion = pkg.version;
 
 const FEATURES = [
   {
@@ -141,7 +143,7 @@ export default function HomePage() {
             <SiteFooter
               links={[
                 {
-                  href: "https://github.com/FORNOXYS/Fegod-Discord-bot",
+                  href: "https://github.com/FORNOXYS/Fegod",
                   label: "GitHub",
                   external: true,
                 },

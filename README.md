@@ -21,17 +21,17 @@ Incidents and component status changes are rendered as color-coded Discord embed
 
 ## Slash commands
 
-| Command          | Description                                                         |
-| ---------------- | ------------------------------------------------------------------- |
-| `/help`          | Show all available commands                                         |
-| `/ping`          | Check the bot is online                                             |
-| `/api-docs`      | Show the API documentation URL (ephemeral)                          |
-| `/report bug`    | Submit a bug report via modal — filed as a GitHub issue             |
-| `/report feature`| Submit a feature request via modal — filed as a GitHub issue        |
-| `/test-status`   | Send a test investigating embed to the Claude webhook channel       |
-| `/test-resolved` | Send a test resolved embed to the Claude webhook channel            |
-| `/play <query>`  | Play a song in your voice channel (song name or YouTube URL)        |
-| `/stop`          | Stop playback and disconnect from the voice channel                 |
+| Command           | Description                                                   |
+| ----------------- | ------------------------------------------------------------- |
+| `/help`           | Show all available commands                                   |
+| `/ping`           | Check the bot is online                                       |
+| `/api-docs`       | Show the API documentation URL (ephemeral)                    |
+| `/report bug`     | Submit a bug report via modal — filed as a GitHub issue       |
+| `/report feature` | Submit a feature request via modal — filed as a GitHub issue  |
+| `/test-status`    | Send a test investigating embed to the Claude webhook channel |
+| `/test-resolved`  | Send a test resolved embed to the Claude webhook channel      |
+| `/play <query>`   | Play a song in your voice channel (song name or YouTube URL)  |
+| `/stop`           | Stop playback and disconnect from the voice channel           |
 
 ## HTTP endpoints
 
@@ -60,8 +60,8 @@ Incidents and component status changes are rendered as color-coded Discord embed
 **1. Clone and configure**
 
 ```bash
-git clone https://github.com/FORNOXYS/Fegod-Discord-bot.git
-cd Fegod-Discord-bot
+git clone https://github.com/FORNOXYS/Fegod.git
+cd Fegod
 git config core.hooksPath .githooks   # activate pre-commit hooks
 cp .env.example .env
 ```
@@ -110,26 +110,26 @@ Or use the `/api-docs` Discord command to get the full base URL.
 
 ## Environment variables
 
-| Variable                            | Required | Default                                   | Description                                                   |
-| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
-| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                       |
-| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts          |
-| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs`                         |
-| `PORT`                              | No       | `8080`                                    | HTTP listen port                                              |
-| `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                    |
-| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts        |
-| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)           |
-| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
-| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
-| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
-| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                    |
+| Variable                            | Required | Default                                   | Description                                                 |
+| ----------------------------------- | -------- | ----------------------------------------- | ----------------------------------------------------------- |
+| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                     |
+| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts        |
+| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL, shown by `/api-docs`                       |
+| `PORT`                              | No       | `8080`                                    | HTTP listen port                                            |
+| `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                  |
+| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts      |
+| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)         |
+| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences) |
+| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation       |
+| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub      |
+| `RUST_LOG`                          | No       | `fegod_discord_bot=info,tower_http=debug` | Log filter                                                  |
 
 ## Supported providers
 
-| Provider                                | Route                  | Env vars needed                      |
-| --------------------------------------- | ---------------------- | ------------------------------------ |
-| Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` | `DISCORD_CLAUDE_STATUS_WEBHOOK_URL`  |
-| GitHub (pull requests and issues)       | `POST /webhook/github` | `DISCORD_GITHUB_WEBHOOK_URL`         |
+| Provider                                | Route                  | Env vars needed                     |
+| --------------------------------------- | ---------------------- | ----------------------------------- |
+| Atlassian Statuspage (status.claude.ai) | `POST /webhook/claude` | `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` |
+| GitHub (pull requests and issues)       | `POST /webhook/github` | `DISCORD_GITHUB_WEBHOOK_URL`        |
 
 ## Development
 

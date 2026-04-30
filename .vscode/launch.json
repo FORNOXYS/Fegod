@@ -4,8 +4,8 @@
       {
          "type": "lldb",
          "request": "launch",
-         "name": "Debug fegod-discord-bot (CodeLLDB)",
-         "program": "${workspaceFolder}/target/debug/fegod-discord-bot",
+         "name": "Debug fegod (CodeLLDB)",
+         "program": "${workspaceFolder}/target/debug/fegod",
          "args": [],
          "cwd": "${workspaceFolder}",
          "envFile": "${workspaceFolder}/.env",
@@ -29,7 +29,7 @@
       {
          "name": "Backend + Frontend (debug)",
          "configurations": [
-            "Debug fegod-discord-bot (CodeLLDB)",
+            "Debug fegod (CodeLLDB)",
             "Frontend dev (Next.js)"
          ],
          "stopAll": true

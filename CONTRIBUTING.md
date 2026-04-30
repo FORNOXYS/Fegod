@@ -4,7 +4,7 @@ Thank you for your interest in contributing. This guide covers the development w
 
 ## Table of Contents
 
-- [Contributing to Fegod Discord Bot](#contributing-to-fegod-discord-bot)
+- [Contributing to Fegod Discord Bot](#contributing-to-fegod)
   - [Table of Contents](#table-of-contents)
   - [Getting Started](#getting-started)
   - [Development Workflow](#development-workflow)
@@ -28,8 +28,8 @@ Thank you for your interest in contributing. This guide covers the development w
 **Prerequisites:** Rust 1.75+, [Bun](https://bun.sh), a Discord bot token, and a Discord webhook URL.
 
 ```bash
-git clone https://github.com/FORNOXYS/Fegod-Discord-bot.git
-cd Fegod-Discord-bot
+git clone https://github.com/FORNOXYS/Fegod.git
+cd Fegod
 
 # Activate pre-commit hooks (required) — points git at .githooks/
 ./scripts/setup.sh

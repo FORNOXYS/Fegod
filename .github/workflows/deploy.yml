@@ -30,7 +30,7 @@ jobs:
         shell: bash -l {0}
     steps:
       - name: set permissions
-        working-directory: /home/ubuntu/Fegod-Discord-bot
+        working-directory: /home/ubuntu/Fegod
         run: chmod +x ./scripts/deploy.sh
 
       - name: Resolve deploy args
@@ -51,5 +51,5 @@ jobs:
           fi
 
       - name: Deploy ${{ steps.args.outputs.ref || 'HEAD' }} ${{ steps.args.outputs.flag }}
-        working-directory: /home/ubuntu/Fegod-Discord-bot
+        working-directory: /home/ubuntu/Fegod
         run: ./scripts/deploy.sh ${{ steps.args.outputs.ref }} ${{ steps.args.outputs.flag }}

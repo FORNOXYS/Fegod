@@ -4,7 +4,7 @@
       {
          "label": "cargo build (debug)",
          "type": "shell",
-         "command": "cargo build --bin fegod-discord-bot",
+         "command": "cargo build --bin fegod",
          "options": {
             "shell": {
                "executable": "/bin/zsh",

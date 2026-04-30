@@ -34,7 +34,7 @@ pub async fn create_issue(
         .post(format!("https://api.github.com/repos/{}/issues", repo))
         .header("Authorization", format!("Bearer {}", token))
         .header("Accept", "application/vnd.github.v3+json")
-        .header("User-Agent", "fegod-discord-bot")
+        .header("User-Agent", "fegod")
         .json(&serde_json::json!({
             "title": title,
             "body": body,
@@ -66,7 +66,7 @@ async fn get_installation_token(
         ))
         .header("Authorization", format!("Bearer {}", jwt))
         .header("Accept", "application/vnd.github.v3+json")
-        .header("User-Agent", "fegod-discord-bot")
+        .header("User-Agent", "fegod")
         .send()
         .await?;
 
@@ -84,7 +84,7 @@ async fn get_installation_token(
         ))
         .header("Authorization", format!("Bearer {}", jwt))
         .header("Accept", "application/vnd.github.v3+json")
-        .header("User-Agent", "fegod-discord-bot")
+        .header("User-Agent", "fegod")
         .send()
         .await?;
 

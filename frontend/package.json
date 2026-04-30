@@ -3,7 +3,8 @@
    "version": "4.5.0",
    "private": true,
    "scripts": {
-      "dev": "next dev --turbopack",
+      "predev": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\"",
+      "dev": "next",
       "build": "next build",
       "start": "next start",
       "lint": "eslint .",
