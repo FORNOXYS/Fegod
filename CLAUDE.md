@@ -154,15 +154,16 @@ GET  /auth/me                           →  current authenticated user (or 401)
 
 **Workspace layout:**
 
-The repo is a Cargo workspace with one binary (`fegod`) and four library crates:
+The repo is a Cargo workspace with one binary (`fegod`) and five library crates:
 
 - **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
-- **`fegod-db`** — Postgres layer: SeaORM entities (`user`, `oauth_account`, `role`, `permission`, `role_permission`, `user_role`) and migrations under `migration/`. Exposes `connect()` and `run_migrations()`. Depends only on `sea-orm` + `sea-orm-migration`.
+- **`fegod-db`** — Postgres layer: SeaORM entities (`user`, `oauth_account`, `role`, `permission`, `role_permission`, `user_role`, `feature_flag`, `setting`, `audit_log`) and `connect()`. No migration code — no dependency on `fegod-migration`.
+- **`fegod-migration`** — sea-orm migration crate, conventional layout. `src/lib.rs` exposes `Migrator` + `run_migrations(&db)`; `src/main.rs` is the `migration` binary that backs `sea-orm-cli migrate` (set `MIGRATION_DIR=crates/fegod-migration` in `.env` so the CLI finds it without `-d`). Dated migration files live directly under `src/`, so `sea-orm-cli migrate generate <name>` scaffolds new files in the right place. The current single migration (`m20260101_000001_init_schema`) is derived from `fegod-db` entities via `Schema::create_table_from_entity` + `create_index_from_entity`. Depends on `fegod-db` for entity introspection.
 - **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music), `/auth/*` (OAuth + local login + session), and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle, `DatabaseConnection`, `AuthConfig`, OAuth clients). Depends on `fegod-db` for entities and on `fegod-discord` for music helper types and the `discord` webhook helper.
 - **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
 - **`fegod`** (root binary) — loads env, connects DB and runs migrations, builds OAuth clients, creates the Lavalink handle, builds `AppState`, sets up the Postgres-backed session layer, runs `tokio::select! { http_router, bot }`.
 
-Dependency direction: `fegod-core` ← {`fegod-db`, `fegod-discord`, `fegod-http`}; `fegod-db` ← `fegod-http`; `fegod-discord` ← `fegod-http`; `fegod` depends on all of them. No cycles.
+Dependency direction: `fegod-core` ← {`fegod-db`, `fegod-discord`, `fegod-http`}; `fegod-db` ← {`fegod-http`, `fegod-migration`}; `fegod-discord` ← `fegod-http`; `fegod` depends on all of them. No cycles.
 
 ```
 .
@@ -175,9 +176,12 @@ Dependency direction: `fegod-core` ← {`fegod-db`, `fegod-discord`, `fegod-http
     │   ├── env.rs                   — load_dotenv, require, optional
     │   └── logging.rs               — tracing_subscriber init
     ├── fegod-db/src/
-    │   ├── lib.rs                   — pub fn connect, run_migrations
-    │   ├── entities/                — user, oauth_account, role, permission, role_permission, user_role
-    │   └── migration/               — Migrator + dated migration files
+    │   ├── lib.rs                   — pub fn connect (re-exports DatabaseConnection)
+    │   └── entities/                — user, oauth_account, role, permission, role_permission, user_role, feature_flag, setting, audit_log
+    ├── fegod-migration/src/
+    │   ├── lib.rs                   — pub struct Migrator + pub fn run_migrations + mod m20260101_… declarations
+    │   ├── main.rs                  — `migration` binary: cli::run_cli(Migrator)
+    │   └── m20260101_*.rs           — dated migration files (new ones land here via `sea-orm-cli migrate generate`)
     ├── fegod-http/src/
     │   ├── lib.rs                   — pub fn build_router, build_session_layer, api_doc
     │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink, db, auth, oauth clients)

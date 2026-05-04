@@ -1087,6 +1087,7 @@ dependencies = [
  "fegod-db",
  "fegod-discord",
  "fegod-http",
+ "fegod-migration",
  "reqwest 0.12.28",
  "tokio",
  "tower-http 0.5.2",
@@ -1106,13 +1107,10 @@ name = "fegod-db"
 version = "5.0.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "sea-orm",
- "sea-orm-migration",
  "serde",
  "serde_json",
- "tokio",
  "tracing",
 ]
 
@@ -1170,6 +1168,18 @@ dependencies = [
  "url",
  "utoipa",
  "utoipa-redoc",
+]
+
+[[package]]
+name = "fegod-migration"
+version = "5.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "fegod-db",
+ "sea-orm",
+ "sea-orm-migration",
+ "tokio",
 ]
 
 [[package]]

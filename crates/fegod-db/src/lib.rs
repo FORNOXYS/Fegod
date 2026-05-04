@@ -1,16 +1,14 @@
-//! Database layer for Fegod: SeaORM entities and migrations.
+//! Database layer for Fegod: SeaORM entities and connection helpers.
 //!
-//! Call [`connect`] to obtain a [`DatabaseConnection`] and [`run_migrations`] on
-//! startup. Entities live under [`entities`].
+//! Call [`connect`] to obtain a [`DatabaseConnection`]. Migrations live in the
+//! sibling `fegod-migration` crate (call `fegod_migration::run_migrations`).
 
 pub mod entities;
-pub mod migration;
 
 pub use sea_orm::DatabaseConnection;
 
 use anyhow::Context;
 use sea_orm::{ConnectOptions, Database};
-use sea_orm_migration::MigratorTrait;
 use std::time::Duration;
 
 /// Open a connection pool to the Postgres database at `database_url`.
@@ -26,11 +24,4 @@ pub async fn connect(database_url: &str) -> anyhow::Result<DatabaseConnection> {
     Database::connect(opts)
         .await
         .with_context(|| format!("connecting to database at {database_url}"))
-}
-
-/// Run all pending migrations against `db`.
-pub async fn run_migrations(db: &DatabaseConnection) -> anyhow::Result<()> {
-    migration::Migrator::up(db, None)
-        .await
-        .context("running migrations")
 }

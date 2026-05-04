@@ -14,6 +14,7 @@ fegod-core = {workspace = true}
 fegod-db = {workspace = true}
 fegod-discord = {workspace = true}
 fegod-http = {workspace = true}
+fegod-migration = {workspace = true}
 reqwest = {workspace = true}
 tokio = {workspace = true}
 tower-http = {workspace = true}
@@ -26,6 +27,7 @@ members = [
   "crates/fegod-db",
   "crates/fegod-http",
   "crates/fegod-discord",
+  "crates/fegod-migration",
 ]
 resolver = "2"
 
@@ -45,6 +47,7 @@ fegod-core = {path = "crates/fegod-core"}
 fegod-db = {path = "crates/fegod-db"}
 fegod-discord = {path = "crates/fegod-discord"}
 fegod-http = {path = "crates/fegod-http"}
+fegod-migration = {path = "crates/fegod-migration"}
 hmac = "0.12"
 jsonwebtoken = "9"
 lavalink-rs = {version = "0.15", features = ["serenity", "songbird"]}

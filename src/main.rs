@@ -31,7 +31,7 @@ async fn main() {
     let db = fegod_db::connect(&database_url)
         .await
         .expect("failed to connect to database");
-    fegod_db::run_migrations(&db)
+    fegod_migration::run_migrations(&db)
         .await
         .expect("failed to run migrations");
 
