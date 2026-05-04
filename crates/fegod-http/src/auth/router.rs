@@ -13,7 +13,7 @@ pub struct ApiDoc;
 
 pub fn routes() -> Router<AppState> {
     Router::new().nest(
-        "/auth",
+        "/api/auth",
         Router::new()
             .route("/login/:provider", get(handler::start_oauth))
             .route("/callback/:provider", get(handler::oauth_callback))

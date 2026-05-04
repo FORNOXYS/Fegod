@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -15,8 +15,11 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getMe, logout } from "@/lib/auth-fetch";
 import { cn } from "@/lib/utils";
+import {
+  useGetMeQuery,
+  useLogoutMutation,
+} from "@/services/endpoints/auth-endpoints";
 
 const NAV = [
   { href: "/admin/users", label: "Users", icon: Users },
@@ -30,35 +33,20 @@ const NAV = [
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: user, isLoading, isError } = useGetMeQuery();
+  const [logout] = useLogoutMutation();
 
   useEffect(() => {
-    let cancelled = false;
-    getMe()
-      .then((u) => {
-        if (cancelled) return;
-        if (!u) {
-          router.replace("/login");
-          return;
-        }
-        setUser(u);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) router.replace("/login");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
+    if (isLoading) return;
+    if (isError || !user) router.replace("/login");
+  }, [isLoading, isError, user, router]);
 
   async function handleLogout() {
     await logout();
     router.replace("/login");
   }
 
-  if (loading || !user) {
+  if (isLoading || !user) {
     return (
       <main className="min-h-screen flex items-center justify-center">
         <div className="text-text2 font-mono text-[0.85rem]">Loading...</div>

@@ -100,7 +100,7 @@ impl AuthConfig {
     }
 
     pub fn redirect_uri(&self, provider: &str) -> String {
-        format!("{}/auth/callback/{provider}", self.public_url)
+        format!("{}/api/auth/callback/{provider}", self.public_url)
     }
 }
 

@@ -103,11 +103,11 @@ The Rust binary is a **pure API + webhook server** (no HTML). The frontend is an
 
 The binary runs two concurrent tasks via `tokio::select!`:
 
-1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs), `/auth/*`, and `/webhook/*`
+1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs + `/api/auth/*`), and `/webhook/*`
 2. **Discord bot** (poise/serenity) — handles slash commands
 
 **Auth gating:** `/api/*` and `/api/docs` require a valid session with the
-`admin.access` permission (enforced by `auth::require_auth`). `/auth/*` is
+`admin.access` permission (enforced by `auth::require_auth`). `/api/auth/*` is
 public so users can sign in. `/webhook/*` is public; signature verification
 on those endpoints (`X-Hub-Signature-256` for GitHub) is unchanged.
 
@@ -122,12 +122,12 @@ POST /api/music/{guild_id}/skip         →  http::api::music::handler::skip
 POST /api/music/{guild_id}/stop         →  http::api::music::handler::stop
 POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_loop
 
-GET  /auth/login/{provider}             →  redirect to Discord/GitHub authorize URL
-GET  /auth/callback/{provider}          →  exchange code, find/create user, set session
-POST /auth/login                        →  local username+password (Argon2id) login
-POST /auth/register                     →  local registration (gated by ALLOW_LOCAL_SIGNUP / bootstrap)
-POST /auth/logout                       →  flush session
-GET  /auth/me                           →  current authenticated user (or 401)
+GET  /api/auth/login/{provider}         →  redirect to Discord/GitHub authorize URL
+GET  /api/auth/callback/{provider}      →  exchange code, find/create user, set session
+POST /api/auth/login                    →  local username+password (Argon2id) login
+POST /api/auth/register                 →  local registration (gated by ALLOW_LOCAL_SIGNUP / bootstrap)
+POST /api/auth/logout                   →  flush session
+GET  /api/auth/me                       →  current authenticated user (or 401)
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
@@ -159,7 +159,7 @@ The repo is a Cargo workspace with one binary (`fegod`) and five library crates:
 - **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
 - **`fegod-db`** — Postgres layer: SeaORM entities (`user`, `oauth_account`, `role`, `permission`, `role_permission`, `user_role`, `feature_flag`, `setting`, `audit_log`) and `connect()`. No migration code — no dependency on `fegod-migration`.
 - **`fegod-migration`** — sea-orm migration crate, conventional layout. `src/lib.rs` exposes `Migrator` + `run_migrations(&db)`; `src/main.rs` is the `migration` binary that backs `sea-orm-cli migrate` (set `MIGRATION_DIR=crates/fegod-migration` in `.env` so the CLI finds it without `-d`). Dated migration files live directly under `src/`, so `sea-orm-cli migrate generate <name>` scaffolds new files in the right place. The current single migration (`m20260101_000001_init_schema`) is derived from `fegod-db` entities via `Schema::create_table_from_entity` + `create_index_from_entity`. Depends on `fegod-db` for entity introspection.
-- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music), `/auth/*` (OAuth + local login + session), and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle, `DatabaseConnection`, `AuthConfig`, OAuth clients). Depends on `fegod-db` for entities and on `fegod-discord` for music helper types and the `discord` webhook helper.
+- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music + `/api/auth/*` for OAuth + local login + session), and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle, `DatabaseConnection`, `AuthConfig`, OAuth clients). Depends on `fegod-db` for entities and on `fegod-discord` for music helper types and the `discord` webhook helper.
 - **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
 - **`fegod`** (root binary) — loads env, connects DB and runs migrations, builds OAuth clients, creates the Lavalink handle, builds `AppState`, sets up the Postgres-backed session layer, runs `tokio::select! { http_router, bot }`.
 
@@ -198,7 +198,7 @@ Dependency direction: `fegod-core` ← {`fegod-db`, `fegod-discord`, `fegod-http
     │   │   ├── middleware.rs        — require_auth + CurrentUser request extension
     │   │   ├── oauth.rs             — Discord/GitHub auth URL builders, code exchange, profile fetch, allowlist
     │   │   ├── password.rs          — Argon2id hash/verify
-    │   │   ├── router.rs            — /auth/* router and OpenAPI doc
+    │   │   ├── router.rs            — /api/auth/* router and OpenAPI doc
     │   │   ├── service.rs           — DB ops: find_or_create_user_from_oauth, has_permission, promote_to_superuser
     │   │   └── session.rs           — session-key constants + helpers (current_user_id, oauth state)
     │   └── webhook/
@@ -253,6 +253,8 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + Redux To
 ```
 
 **Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev` and Next.js proxies API/webhook calls to the Rust binary on `:8080` via `rewrites()`.
+
+**Frontend API convention (REQUIRED):** All backend API requests in the frontend MUST go through `frontend/src/services/`. Use the shared RTK Query base in `services/api.ts` and add new endpoints under `services/endpoints/<feature>-endpoints.ts` via `api.injectEndpoints({ ... })`. Components and pages must import the generated hooks (e.g. `useGetHealthQuery`) — never call `fetch`, `axios`, or hand-roll a request inline in a component, page, hook, or `lib/` helper. This keeps caching, tags, credentials, and `NEXT_PUBLIC_BACKEND_URL` resolution centralized.
 
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
@@ -311,13 +313,13 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 **Authentication & RBAC:**
 
 - All `/api/*` endpoints (including `/api/docs`) sit behind `auth::require_auth`. A request with no session gets 401; a session whose user lacks the `admin.access` permission gets 403.
-- Sessions are signed cookie sessions stored in Postgres via `tower-sessions-sqlx-store`. Cookie name: `fegod_session`. Lifetime: 7 days of inactivity. The `Secure` flag is set when `PUBLIC_URL` is `https`.
-- Two ways in: **OAuth** (Discord, GitHub) at `/auth/login/{provider}`, or **local username/password** at `POST /auth/login`. OAuth accounts are linked to `users` via the `oauth_accounts` table.
+- Sessions are signed cookie sessions stored in Postgres via `tower-sessions-sqlx-store`. Cookie name: `session`. Lifetime: 7 days of inactivity. The `Secure` flag is set when `PUBLIC_URL` is `https`.
+- Two ways in: **OAuth** (Discord, GitHub) at `/api/auth/login/{provider}`, or **local username/password** at `POST /api/auth/login`. OAuth accounts are linked to `users` via the `oauth_accounts` table.
 - Authorization is permission-based: roles (default seeded: `admin`, `staff`) hold permissions (`admin.access`, `users.read/write`, `roles.read/write`, `flags.read/write`, `settings.read/write`); users get permissions through their roles. `is_superuser=true` shortcuts every check.
 - **Discord allowlist:** if `ALLOWED_DISCORD_USER_IDS`, `ALLOWED_DISCORD_GUILD_IDS`, or `ALLOWED_DISCORD_ROLE_IDS` are set, the OAuth callback rejects users that don't match. Role checks fetch `/users/@me/guilds/{guild_id}/member` (requires the `guilds.members.read` scope, which is requested by default).
 - **Bootstrapping the first admin** on a fresh deploy:
   1. Set `BOOTSTRAP_ADMIN_DISCORD_IDS=<your-id>` and sign in with Discord — first login auto-promotes to superuser. *Or:*
-  2. Set `BOOTSTRAP_ADMIN_USERNAMES=<name>`, then `POST /auth/register` with that username (works even when `ALLOW_LOCAL_SIGNUP=false`). The new account is auto-promoted to superuser.
+  2. Set `BOOTSTRAP_ADMIN_USERNAMES=<name>`, then `POST /api/auth/register` with that username (works even when `ALLOW_LOCAL_SIGNUP=false`). The new account is auto-promoted to superuser.
 
 ## Contribution & Version Control
 

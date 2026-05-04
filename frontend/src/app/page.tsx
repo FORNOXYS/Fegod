@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardCap } from "@/components/ui/card";
 import { SiteFooter } from "@/components/site-footer";
 import { useGetHealthQuery } from "@/services/endpoints/health-endpoints";
-import { backendUrl } from "@/lib/backend";
+import { backend_url } from "@/lib/backend";
 import pkg from "../../package.json";
 
 const frontendVersion = pkg.version;
@@ -126,7 +126,7 @@ export default function HomePage() {
             {/* CTAs */}
             <div className="flex gap-2.5 mb-7 max-[480px]:flex-col">
               <Button asChild variant="primary" className="flex-1">
-                <Link href={`${backendUrl}/api/docs`}>
+                <Link href={`${backend_url}/api/docs`}>
                   <BookOpen size={13} />
                   API Documentation
                 </Link>
@@ -148,7 +148,7 @@ export default function HomePage() {
                   label: "GitHub",
                   external: true,
                 },
-                { href: `${backendUrl}/api/health`, label: "Health" },
+                { href: `${backend_url}/api/health`, label: "Health" },
                 { href: "/tos", label: "Terms" },
                 { href: "/privacy", label: "Privacy" },
               ]}

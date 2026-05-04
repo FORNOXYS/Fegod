@@ -1,14 +1,17 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardCap } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { authFetch } from "@/lib/auth-fetch";
-import { backendUrl } from "@/lib/backend";
+import { backend_url } from "@/lib/backend";
+import {
+  useLoginMutation,
+  useRegisterMutation,
+} from "@/services/endpoints/auth-endpoints";
 
 const ERROR_MESSAGES: Record<string, string> = {
   provider_error: "The OAuth provider returned an error.",
@@ -27,31 +30,28 @@ function LoginInner() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(
     initialErr ? (ERROR_MESSAGES[initialErr] ?? initialErr) : null,
   );
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  const [login, loginState] = useLoginMutation();
+  const [register, registerState] = useRegisterMutation();
+  const submitting = loginState.isLoading || registerState.isLoading;
+
+  async function submit() {
     setErr(null);
-    setSubmitting(true);
     try {
-      const path = mode === "login" ? "/auth/login" : "/auth/register";
-      const res = await authFetch(path, {
-        method: "POST",
-        body: JSON.stringify({ username, password }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as AuthErrorBody | null;
-        setErr(body?.message ?? `request failed (${res.status})`);
-        return;
-      }
+      const trigger = mode === "login" ? login : register;
+      await trigger({ username, password }).unwrap();
       router.push("/admin");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "unexpected error");
-    } finally {
-      setSubmitting(false);
+      const fetchErr = e as { status?: number; data?: AuthErrorBody };
+      setErr(
+        fetchErr?.data?.message ??
+          (fetchErr?.status
+            ? `request failed (${fetchErr.status})`
+            : "unexpected error"),
+      );
     }
   }
 
@@ -90,12 +90,12 @@ function LoginInner() {
 
             <div className="flex flex-col gap-2.5 mb-5">
               <Button asChild variant="elevated" className="w-full">
-                <a href={`${backendUrl}/auth/login/discord`}>
+                <a href={`${backend_url}/api/auth/login/discord`}>
                   Continue with Discord
                 </a>
               </Button>
               <Button asChild variant="elevated" className="w-full">
-                <a href={`${backendUrl}/auth/login/github`}>
+                <a href={`${backend_url}/api/auth/login/github`}>
                   Continue with GitHub
                 </a>
               </Button>
@@ -109,7 +109,13 @@ function LoginInner() {
               <hr className="flex-1 border-0 border-t border-border-std" />
             </div>
 
-            <form onSubmit={submit} className="flex flex-col gap-3 mb-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+              className="flex flex-col gap-3 mb-4"
+            >
               <Input
                 placeholder="username"
                 value={username}
@@ -129,12 +135,12 @@ function LoginInner() {
                 minLength={mode === "register" ? 8 : undefined}
               />
               <Button type="submit" disabled={submitting} className="w-full">
-                {mode === "login" ? <LogIn size={13} /> : <UserPlus size={13} />}
-                {submitting
-                  ? "..."
-                  : mode === "login"
-                    ? "Sign in"
-                    : "Register"}
+                {mode === "login" ? (
+                  <LogIn size={13} />
+                ) : (
+                  <UserPlus size={13} />
+                )}
+                {submitting ? "..." : mode === "login" ? "Sign in" : "Register"}
               </Button>
             </form>
 

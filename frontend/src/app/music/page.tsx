@@ -12,7 +12,7 @@ import {
   useGetNowPlayingQuery,
   useMusicActionMutation,
 } from "@/services/endpoints/music-endpoints";
-import { backendUrl } from "@/lib/backend";
+import { backend_url } from "@/lib/backend";
 
 function escHtml(str: string) {
   return str
@@ -254,8 +254,8 @@ export default function MusicPage() {
       <SiteFooter
         links={[
           { href: "/", label: "Home" },
-          { href: `${backendUrl}/api/health`, label: "Health" },
-          { href: `${backendUrl}/api/docs`, label: "API Docs" },
+          { href: `${backend_url}/api/health`, label: "Health" },
+          { href: `${backend_url}/api/docs`, label: "API Docs" },
         ]}
       />
     </main>

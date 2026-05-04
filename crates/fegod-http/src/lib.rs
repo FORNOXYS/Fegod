@@ -56,7 +56,7 @@ pub async fn build_session_layer(
     store.migrate().await?;
 
     let layer = SessionManagerLayer::new(store)
-        .with_name("fegod_session")
+        .with_name("session")
         .with_secure(state.auth.secure_cookie)
         .with_same_site(SameSite::Lax)
         .with_expiry(Expiry::OnInactivity(time::Duration::days(7)));
