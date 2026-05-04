@@ -1112,6 +1112,7 @@ dependencies = [
  "sea-orm-migration",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
