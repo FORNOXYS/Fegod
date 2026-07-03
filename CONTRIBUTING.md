@@ -37,18 +37,19 @@ cd Fegod
 # Frontend deps (required only if you'll touch the UI)
 cd frontend && bun install && cd ..
 
-# Configure environment
+# Configure environment (backend .env is required; frontend/.env is required for frontend builds)
 cp .env.example .env
+cp frontend/.env.example frontend/.env
 # Edit .env with your tokens
 ```
 
 **Verify your setup:**
 
 ```bash
-cargo check                                # fast type-check
-cargo fmt --all                            # format code
-cargo clippy --all-targets -- -D warnings  # lint
-cargo build                                # full build
+cargo check                                            # fast type-check
+cargo fmt --all                                        # format code
+cargo clippy --workspace --all-targets -- -D warnings  # lint (what the hook and CI run)
+cargo build                                            # full build
 ```
 
 ---
@@ -60,7 +61,7 @@ cargo build                                # full build
 3. **Develop** — run `cargo check` frequently for fast feedback.
 4. **Commit** using conventional commit messages.
 5. **Push** and open a pull request against `main`.
-6. **Pass CI** — the pre-commit hook (`cargo fmt --check` + `cargo clippy -D warnings`) must pass.
+6. **Pass CI** — GitHub Actions runs `cargo fmt --check`, `cargo clippy -D warnings`, and a workspace build for backend changes, plus ESLint, `tsc --noEmit`, and `next build` for frontend changes. The pre-commit hook (`.githooks/pre-commit`) runs the same fmt/clippy/lint/typecheck locally, so a clean commit usually means green CI.
 7. **Merge** after at least one approval.
 
 ---
@@ -89,16 +90,18 @@ main ─────────────────────────
 | `fix/<name>`      | Bug fixes                              | `main`      |
 | `docs/<name>`     | Documentation changes                  | `main`      |
 | `refactor/<name>` | Code refactors with no behavior change | `main`      |
+| `chore/<name>`    | Build, deps, CI, version bumps         | `main`      |
 
 ### Release Process
 
 1. All changes land in `main` via PRs.
-2. When ready to release, bump the version in `Cargo.toml`:
+2. When ready to release, bump the version in `Cargo.toml` **and** `frontend/package.json` (they are kept in lockstep):
    ```bash
-   # Edit Cargo.toml: version = "X.Y.Z"
+   # Edit Cargo.toml:            [workspace.package] version = "X.Y.Z"
+   # Edit frontend/package.json: "version": "X.Y.Z"
    cargo check  # updates Cargo.lock
-   git commit -m "chore: bump version to X.Y.Z for release"
-   # If Cargo.lock changed, include it in the commit as well
+   git add Cargo.toml Cargo.lock frontend/package.json
+   git commit -m "chore: bump version to X.Y.Z"
    ```
 3. Fast-forward `release` to the release commit:
    ```bash
@@ -119,7 +122,7 @@ This project follows [Semantic Versioning](https://semver.org/):
 | **MINOR** (`0.Y.0`) | New backward-compatible feature |
 | **PATCH** (`0.0.Z`) | Bug fix, docs, dependency bump  |
 
-The version in `Cargo.toml` is the single source of truth for the whole release. The frontend (`frontend/package.json`) is private, not published to npm, and intentionally pinned at `0.0.0` — it ships as a static build artifact embedded into the same release as the Rust binary, and the home page reads the live version from `/api/health`.
+The workspace version in `Cargo.toml` (`[workspace.package] version`) is the runtime source of truth: the backend serves it from `/api/health` (via `CARGO_PKG_VERSION`), and the home page displays that live value. `frontend/package.json` is private (never published to npm) but its version is bumped in lockstep with `Cargo.toml` in the same release commit — if you bump one, bump the other.
 
 ---
 
@@ -200,9 +203,9 @@ chore: upgrade axum to 0.8
 The pre-commit hook enforces these automatically, but run them locally before pushing:
 
 ```bash
-cargo fmt --all                            # format (required)
-cargo clippy --all-targets -- -D warnings  # lint (zero warnings allowed)
-cargo build --release                      # confirm release build passes
+cargo fmt --all                                        # format (required)
+cargo clippy --workspace --all-targets -- -D warnings  # lint (zero warnings allowed)
+cargo build --release                                  # confirm release build passes
 
 # Frontend (only if you touched frontend/):
 cd frontend && bun run lint && bun run typecheck
@@ -213,7 +216,7 @@ Additional guidelines:
 - No `#[allow(clippy::...)]` suppressions without a comment explaining why.
 - No `unwrap()` in production paths — use `?` or handle the error explicitly.
 - Keep modules focused. New slash commands go in `crates/fegod-discord/src/bot/commands/`, new status providers in `crates/fegod-http/src/webhook/`.
-- Static assets that ship with the Rust binary should be embedded via `include_bytes!` / `include_str!` — no runtime file reads. Frontend assets live under `frontend/public/` and are served by Next.js / nginx.
+- The Rust binary serves no HTML or static assets — it is a pure API + webhook server. All static assets live under `frontend/public/` and are served by Next.js (dev) / nginx (prod).
 
 ---
 
@@ -239,4 +242,4 @@ See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In 
 
 ## Questions
 
-Open an issue or use the `/feature-request` Discord command to suggest improvements.
+Open an issue, or use the `/report feature` (or `/report bug`) slash command in Discord — it files a GitHub issue for you.
