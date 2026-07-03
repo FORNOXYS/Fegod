@@ -24,14 +24,14 @@ cargo build
 cargo build --release
 cargo run                                     # requires .env, listens on :8080
 cargo check                                   # fast type-check
-cargo clippy --all-targets -- -D warnings     # pre-commit runs this
+cargo clippy --workspace --all-targets -- -D warnings   # pre-commit runs this
 cargo fmt --all -- --check
 cargo fmt --all
 
 # ── Frontend (Next.js) ─────────────────────────────────────────
 cd frontend
 bun install
-bun run dev          # :3000, hot reload, /api & /webhook proxied to :8080
+bun run dev          # :3000, hot reload; browser calls the backend on :8080 directly (no proxy)
 bun run build        # static export → frontend/out/
 bun run typecheck
 bun run lint
@@ -46,7 +46,7 @@ bun run lint
 
 **Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes. The browser calls the Rust binary on `:8080` directly (the backend has a permissive `CorsLayer`). Set `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env` to point at a non-default backend.
 
-To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` (direct) or `http://localhost:3000/webhook/claude` (via Next.js proxy) with an Atlassian Statuspage JSON body.
+To test the webhook locally, send a POST to `http://localhost:8080/webhook/claude` with an Atlassian Statuspage JSON body. Webhooks hit the Rust binary directly — the Next.js dev server does not proxy them.
 
 ## Environment
 
@@ -151,6 +151,8 @@ Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-d
     │   │   ├── health/{dto,handler,router,mod}.rs
     │   │   └── music/{dto,handler,router,mod}.rs
     │   └── webhook/
+    │       ├── mod.rs               — mod claude; mod github; pub use router::{api_doc, routes}
+    │       ├── router.rs            — nests claude+github routes under /webhook, merges their OpenAPI docs
     │       ├── claude/{dto,handler,router,mod}.rs
     │       └── github/{dto,handler,router,mod}.rs
     └── fegod-discord/src/
@@ -201,7 +203,7 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + Redux To
   tailwind.config.ts        — custom color tokens matching the design system
 ```
 
-**Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev` and Next.js proxies API/webhook calls to the Rust binary on `:8080` via `rewrites()`.
+**Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev`; there is no dev proxy — the browser calls the Rust binary on `:8080` directly (permissive `CorsLayer`), at the URL from `NEXT_PUBLIC_BACKEND_URL` (default `http://localhost:8080`).
 
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
@@ -250,9 +252,9 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
-- Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`)
+- Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`, `chore/`)
 - Conventional commit format and types
 - PR workflow (open against `main`; squash-merge preferred)
-- Release process (bump `Cargo.toml` → fast-forward `release` → tag `vX.Y.Z`)
+- Release process (bump `Cargo.toml` + `frontend/package.json` → fast-forward `release` → tag `vX.Y.Z`)
 - Semantic versioning policy
 - Code standards enforced by the pre-commit hook
