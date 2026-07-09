@@ -68,16 +68,14 @@ cargo build                                            # full build
 
 ## Version Control Flow
 
-This repo uses a **trunk-based flow** with a separate `release` branch for production snapshots.
+This repo uses a **trunk-based flow** — all work lands in `main`, and production releases are tagged directly on `main`.
 
 ```
 main ──────────────────────────────────────────────── (ongoing development)
-  │
-  ├── feat/<name>   ── PR ──► main
-  ├── fix/<name>    ── PR ──► main
-  ├── docs/<name>   ── PR ──► main
-  │
-  └── release ◄───── tagged snapshots from main (vX.Y.Z)
+  │                                                     ▲
+  ├── feat/<name>   ── PR ──► main                      │
+  ├── fix/<name>    ── PR ──► main                      └── tagged releases (vX.Y.Z)
+  └── docs/<name>   ── PR ──► main
 ```
 
 ### Branches
@@ -85,7 +83,6 @@ main ─────────────────────────
 | Branch            | Purpose                                | Merges into |
 | ----------------- | -------------------------------------- | ----------- |
 | `main`            | Stable, deployable code                | —           |
-| `release`         | Tagged production releases             | —           |
 | `feat/<name>`     | New features                           | `main`      |
 | `fix/<name>`      | Bug fixes                              | `main`      |
 | `docs/<name>`     | Documentation changes                  | `main`      |
@@ -103,14 +100,12 @@ main ─────────────────────────
    git add Cargo.toml Cargo.lock frontend/package.json
    git commit -m "chore: bump version to X.Y.Z"
    ```
-3. Fast-forward `release` to the release commit:
+3. Tag the release commit on `main` and push:
    ```bash
-   git checkout release
-   git merge --ff-only main
    git tag vX.Y.Z
-   git push origin release --tags
+   git push origin main --tags
    ```
-4. Deploy from `release` using `./scripts/deploy.sh`.
+4. Deploy the tag using `./scripts/deploy.sh vX.Y.Z`.
 
 ### Versioning
 
@@ -173,6 +168,7 @@ refactor: extract embed builder into discord module
 ```
 
 Rules:
+
 - Use the **imperative mood** ("add", not "added" or "adds")
 - Keep the subject line under **72 characters**
 - No period at the end of the subject line
@@ -182,7 +178,7 @@ Rules:
 
 ## Pull Requests
 
-- Open PRs against `main` (not `release`).
+- Open PRs against `main`.
 - Title should follow the same conventional commit format.
 - Keep PRs **focused** — one feature or fix per PR. Split unrelated changes.
 - Fill in what changed and why; CI must pass before merge.
