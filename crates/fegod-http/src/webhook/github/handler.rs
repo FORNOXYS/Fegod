@@ -644,3 +644,477 @@ fn decode_hex(s: &str) -> Result<Vec<u8>, ()> {
         .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| ()))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Compute the `sha256=<hex>` header GitHub would send for `body`/`secret`.
+    fn sign(body: &[u8], secret: &str) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(body);
+        let digest = mac.finalize().into_bytes();
+        let hex: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
+        format!("sha256={}", hex)
+    }
+
+    // ── decode_hex ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn decode_hex_valid() {
+        assert_eq!(decode_hex("00ff10"), Ok(vec![0x00, 0xff, 0x10]));
+        assert_eq!(decode_hex(""), Ok(vec![]));
+    }
+
+    #[test]
+    fn decode_hex_odd_length_fails() {
+        assert_eq!(decode_hex("abc"), Err(()));
+    }
+
+    #[test]
+    fn decode_hex_non_hex_fails() {
+        assert_eq!(decode_hex("zz"), Err(()));
+        assert_eq!(decode_hex("0g"), Err(()));
+    }
+
+    // ── verify_signature ────────────────────────────────────────────────────
+
+    #[test]
+    fn verify_signature_accepts_valid() {
+        let body = b"hello world";
+        let secret = "s3cr3t";
+        let header = sign(body, secret);
+        assert!(verify_signature(body, secret, Some(&header)));
+    }
+
+    #[test]
+    fn verify_signature_rejects_wrong_secret() {
+        let body = b"hello world";
+        let header = sign(body, "right-secret");
+        assert!(!verify_signature(body, "wrong-secret", Some(&header)));
+    }
+
+    #[test]
+    fn verify_signature_rejects_tampered_body() {
+        let header = sign(b"original", "s3cr3t");
+        assert!(!verify_signature(b"tampered", "s3cr3t", Some(&header)));
+    }
+
+    #[test]
+    fn verify_signature_rejects_missing_header() {
+        assert!(!verify_signature(b"body", "s3cr3t", None));
+    }
+
+    #[test]
+    fn verify_signature_rejects_missing_prefix() {
+        // Valid hex, but without the required `sha256=` prefix.
+        let mut mac = Hmac::<Sha256>::new_from_slice(b"s3cr3t").unwrap();
+        mac.update(b"body");
+        let hex: String = mac
+            .finalize()
+            .into_bytes()
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect();
+        assert!(!verify_signature(b"body", "s3cr3t", Some(&hex)));
+    }
+
+    #[test]
+    fn verify_signature_rejects_malformed_hex() {
+        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=nothex")));
+        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=abc"))); // odd length
+    }
+
+    #[test]
+    fn verify_signature_rejects_wrong_length_digest() {
+        // Well-formed hex but too short to be a SHA-256 digest.
+        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=00ff")));
+    }
+
+    // ── truncate ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn truncate_shorter_than_max_is_unchanged() {
+        assert_eq!(truncate("hello", 10), "hello");
+        assert_eq!(truncate("hello", 5), "hello");
+    }
+
+    #[test]
+    fn truncate_appends_ellipsis_when_over() {
+        assert_eq!(truncate("hello", 3), "hel…");
+    }
+
+    #[test]
+    fn truncate_counts_chars_not_bytes() {
+        // Multi-byte characters: 5 chars, under the limit → unchanged.
+        let s = "héllo"; // é is 2 bytes but 1 char
+        assert_eq!(truncate(s, 5), s);
+        // Truncation happens on char boundaries, not byte offsets.
+        assert_eq!(truncate("héllo", 2), "hé…");
+        // Emoji (4-byte) boundary safety.
+        assert_eq!(truncate("😀😀😀", 2), "😀😀…");
+    }
+
+    // ── message builders ────────────────────────────────────────────────────
+
+    fn repo() -> serde_json::Value {
+        json!({"full_name": "o/r", "html_url": "https://github.com/o/r"})
+    }
+    fn user() -> serde_json::Value {
+        json!({"login": "alice", "html_url": "https://github.com/alice"})
+    }
+
+    fn pr_payload(action: &str, extra: serde_json::Value) -> PrPayload {
+        let mut pr = json!({
+            "number": 5, "title": "Title", "html_url": "https://github.com/o/r/pull/5",
+            "user": user(), "body": "b", "draft": false,
+            "base": {"ref": "main"}, "head": {"ref": "feat/x"}
+        });
+        pr.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(json!({"action": action, "pull_request": pr, "repository": repo()}))
+            .unwrap()
+    }
+
+    #[test]
+    fn build_pr_message_color_and_label_by_action() {
+        // opened + draft → gray draft.
+        let msg = build_pr_message(&pr_payload("opened", json!({"draft": true})), "now").unwrap();
+        assert_eq!(msg.embeds[0].color, 0x6E7681);
+        assert!(msg.embeds[0].title.contains("Draft PR opened"));
+
+        // opened (non-draft) → blue.
+        let msg = build_pr_message(&pr_payload("opened", json!({})), "now").unwrap();
+        assert_eq!(msg.embeds[0].color, 0x0075DB);
+        assert!(msg.embeds[0].title.contains("PR opened"));
+
+        // closed + merged → purple.
+        let msg = build_pr_message(&pr_payload("closed", json!({"merged": true})), "now").unwrap();
+        assert_eq!(msg.embeds[0].color, 0x6F42C1);
+        assert!(msg.embeds[0].title.contains("PR merged"));
+
+        // closed (not merged) → gray.
+        let msg = build_pr_message(&pr_payload("closed", json!({"merged": false})), "now").unwrap();
+        assert_eq!(msg.embeds[0].color, 0x6E7681);
+        assert!(msg.embeds[0].title.contains("PR closed"));
+    }
+
+    #[test]
+    fn build_pr_message_returns_none_for_unhandled_action() {
+        assert!(build_pr_message(&pr_payload("synchronize", json!({})), "now").is_none());
+    }
+
+    #[test]
+    fn build_pr_message_uses_placeholder_body() {
+        let msg = build_pr_message(&pr_payload("opened", json!({"body": null})), "now").unwrap();
+        assert_eq!(msg.embeds[0].description, "_No description provided._");
+    }
+
+    #[test]
+    fn build_issue_message_skips_pull_requests() {
+        let payload: IssuePayload = serde_json::from_value(json!({
+            "action": "opened",
+            "issue": {
+                "number": 1, "title": "t", "html_url": "https://github.com/o/r/pull/1",
+                "user": user(), "labels": [], "pull_request": {"url": "x"}
+            },
+            "repository": repo()
+        }))
+        .unwrap();
+        assert!(build_issue_message(&payload, "now").is_none());
+    }
+
+    #[test]
+    fn build_issue_message_colors_and_labels() {
+        let make = |action: &str| -> IssuePayload {
+            serde_json::from_value(json!({
+                "action": action,
+                "issue": {
+                    "number": 1, "title": "t", "html_url": "https://github.com/o/r/issues/1",
+                    "user": user(), "labels": [{"name": "bug"}, {"name": "p1"}]
+                },
+                "repository": repo()
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            build_issue_message(&make("opened"), "now").unwrap().embeds[0].color,
+            0xE6A817
+        );
+        assert_eq!(
+            build_issue_message(&make("reopened"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0xF39C12
+        );
+        assert_eq!(
+            build_issue_message(&make("closed"), "now").unwrap().embeds[0].color,
+            0x2ECC71
+        );
+        assert!(build_issue_message(&make("labeled"), "now").is_none());
+
+        // Labels are rendered as backticked names.
+        let msg = build_issue_message(&make("opened"), "now").unwrap();
+        let labels = &msg.embeds[0]
+            .fields
+            .iter()
+            .find(|f| f.name == "Labels")
+            .unwrap()
+            .value;
+        assert_eq!(labels, "`bug` `p1`");
+    }
+
+    #[test]
+    fn build_issue_message_empty_labels_shows_none() {
+        let payload: IssuePayload = serde_json::from_value(json!({
+            "action": "opened",
+            "issue": {
+                "number": 1, "title": "t", "html_url": "https://github.com/o/r/issues/1",
+                "user": user(), "labels": []
+            },
+            "repository": repo()
+        }))
+        .unwrap();
+        let msg = build_issue_message(&payload, "now").unwrap();
+        let labels = &msg.embeds[0]
+            .fields
+            .iter()
+            .find(|f| f.name == "Labels")
+            .unwrap()
+            .value;
+        assert_eq!(labels, "_None_");
+    }
+
+    #[test]
+    fn build_push_message_skips_deletions_tags_and_empty() {
+        let base = |after: &str, ref_name: &str, commits: serde_json::Value| -> PushPayload {
+            serde_json::from_value(json!({
+                "ref": ref_name, "after": after, "compare": "https://c",
+                "pusher": {"name": "bob"}, "commits": commits, "repository": repo()
+            }))
+            .unwrap()
+        };
+        // Branch deletion (all-zero after).
+        assert!(build_push_message(
+            &base(
+                "0000000000000000000000000000000000000000",
+                "refs/heads/main",
+                json!([{"id":"a","message":"m","url":"u"}])
+            ),
+            "now"
+        )
+        .is_none());
+        // Tag push.
+        assert!(build_push_message(
+            &base(
+                "abc",
+                "refs/tags/v1",
+                json!([{"id":"a","message":"m","url":"u"}])
+            ),
+            "now"
+        )
+        .is_none());
+        // No commits.
+        assert!(build_push_message(&base("abc", "refs/heads/main", json!([])), "now").is_none());
+    }
+
+    #[test]
+    fn build_push_message_pluralizes_and_previews() {
+        let payload: PushPayload = serde_json::from_value(json!({
+            "ref": "refs/heads/main", "after": "abc", "compare": "https://c",
+            "pusher": {"name": "bob"},
+            "commits": [
+                {"id": "aaaaaaa1", "message": "first\nbody", "url": "u1"},
+                {"id": "bbbbbbb2", "message": "second", "url": "u2"},
+                {"id": "ccccccc3", "message": "third", "url": "u3"},
+                {"id": "ddddddd4", "message": "fourth", "url": "u4"}
+            ],
+            "repository": repo()
+        }))
+        .unwrap();
+        let msg = build_push_message(&payload, "now").unwrap();
+        // 4 commits → plural "commits" and branch name stripped of refs/heads/.
+        assert!(msg.embeds[0].title.contains("pushed 4 commits to `main`"));
+        // Only first 3 previewed, with an "…and 1 more" note.
+        assert!(msg.embeds[0].description.contains("…and 1 more"));
+        // Only the first line of a multi-line message is shown.
+        assert!(msg.embeds[0].description.contains("first"));
+        assert!(!msg.embeds[0].description.contains("body"));
+    }
+
+    #[test]
+    fn build_push_message_singular_commit() {
+        let payload: PushPayload = serde_json::from_value(json!({
+            "ref": "refs/heads/dev", "after": "abc", "compare": "https://c",
+            "pusher": {"name": "bob"},
+            "commits": [{"id": "aaaaaaa1", "message": "only", "url": "u1"}],
+            "repository": repo()
+        }))
+        .unwrap();
+        let msg = build_push_message(&payload, "now").unwrap();
+        assert!(msg.embeds[0].title.contains("pushed 1 commit to `dev`"));
+    }
+
+    #[test]
+    fn build_release_message_colors_by_action_and_flags() {
+        let make = |action: &str, draft: bool, prerelease: bool| -> ReleasePayload {
+            serde_json::from_value(json!({
+                "action": action,
+                "release": {
+                    "tag_name": "v1.0.0", "name": null, "html_url": "h", "body": null,
+                    "draft": draft, "prerelease": prerelease, "author": user()
+                },
+                "repository": repo()
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            build_release_message(&make("created", true, false), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x6E7681
+        );
+        assert_eq!(
+            build_release_message(&make("created", false, true), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0xF39C12
+        );
+        assert_eq!(
+            build_release_message(&make("created", false, false), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x2ECC71
+        );
+        assert_eq!(
+            build_release_message(&make("published", false, false), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x2ECC71
+        );
+        assert_eq!(
+            build_release_message(&make("deleted", false, false), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0xE74C3C
+        );
+        assert!(build_release_message(&make("edited", false, false), "now").is_none());
+        // Title falls back to tag_name when name is null.
+        assert!(build_release_message(&make("created", false, false), "now")
+            .unwrap()
+            .embeds[0]
+            .title
+            .contains("v1.0.0"));
+    }
+
+    #[test]
+    fn build_watch_message_only_on_started() {
+        let make = |action: &str| -> WatchPayload {
+            serde_json::from_value(
+                json!({"action": action, "sender": user(), "repository": repo()}),
+            )
+            .unwrap()
+        };
+        assert!(build_watch_message(&make("started"), "now").is_some());
+        assert!(build_watch_message(&make("deleted"), "now").is_none());
+    }
+
+    #[test]
+    fn build_fork_message_renders() {
+        let payload: ForkPayload = serde_json::from_value(json!({
+            "forkee": {"full_name": "alice/r", "html_url": "https://github.com/alice/r"},
+            "sender": user(),
+            "repository": repo()
+        }))
+        .unwrap();
+        let msg = build_fork_message(&payload, "now").unwrap();
+        assert_eq!(msg.embeds[0].color, 0x9B59B6);
+        assert!(msg.embeds[0].title.contains("forked"));
+    }
+
+    #[test]
+    fn build_create_and_delete_messages_by_ref_type() {
+        let create = |ref_type: &str| -> CreatePayload {
+            serde_json::from_value(json!({
+                "ref": "x", "ref_type": ref_type, "repository": repo(), "sender": user()
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            build_create_message(&create("branch"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x2ECC71
+        );
+        assert!(build_create_message(&create("tag"), "now").is_some());
+        assert!(build_create_message(&create("repository"), "now").is_none());
+
+        let delete = |ref_type: &str| -> DeletePayload {
+            serde_json::from_value(json!({
+                "ref": "x", "ref_type": ref_type, "repository": repo(), "sender": user()
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            build_delete_message(&delete("branch"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0xE74C3C
+        );
+        assert!(build_delete_message(&delete("tag"), "now").is_some());
+        assert!(build_delete_message(&delete("repository"), "now").is_none());
+    }
+
+    #[test]
+    fn build_pr_review_message_by_state() {
+        let make = |action: &str, state: &str| -> PullRequestReviewPayload {
+            serde_json::from_value(json!({
+                "action": action,
+                "review": {"user": user(), "body": "lgtm", "state": state, "html_url": "https://review"},
+                "pull_request": {"number": 5, "title": "t", "html_url": "https://github.com/o/r/pull/5"},
+                "repository": repo()
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            build_pr_review_message(&make("submitted", "approved"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x2ECC71
+        );
+        assert_eq!(
+            build_pr_review_message(&make("submitted", "changes_requested"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0xE74C3C
+        );
+        assert_eq!(
+            build_pr_review_message(&make("submitted", "commented"), "now")
+                .unwrap()
+                .embeds[0]
+                .color,
+            0x6E7681
+        );
+        // Non-submitted actions and unknown states are dropped.
+        assert!(build_pr_review_message(&make("edited", "approved"), "now").is_none());
+        assert!(build_pr_review_message(&make("submitted", "dismissed"), "now").is_none());
+        // The embed links to the PR, not the review.
+        let msg = build_pr_review_message(&make("submitted", "approved"), "now").unwrap();
+        assert_eq!(
+            msg.embeds[0].url.as_deref(),
+            Some("https://github.com/o/r/pull/5")
+        );
+    }
+}

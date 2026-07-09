@@ -199,3 +199,150 @@ pub struct PullRequestReviewPayload {
     pub pull_request: ReviewedPullRequest,
     pub repository: GitHubRepository,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn issue(json: &str) -> Issue {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn is_pull_request_true_when_pull_request_field_present() {
+        let i = issue(
+            r#"{"number":1,"title":"t","html_url":"https://github.com/o/r/issues/1",
+                "user":{"login":"u","html_url":"h"},"labels":[],"pull_request":{"url":"x"}}"#,
+        );
+        assert!(i.is_pull_request());
+    }
+
+    #[test]
+    fn is_pull_request_true_via_url_fallback() {
+        // No pull_request field, but the URL says /pull/.
+        let i = issue(
+            r#"{"number":7,"title":"t","html_url":"https://github.com/o/r/pull/7",
+                "user":{"login":"u","html_url":"h"},"labels":[]}"#,
+        );
+        assert!(i.is_pull_request());
+    }
+
+    #[test]
+    fn is_pull_request_false_for_real_issue() {
+        let i = issue(
+            r#"{"number":7,"title":"t","html_url":"https://github.com/o/r/issues/7",
+                "user":{"login":"u","html_url":"h"},"labels":[]}"#,
+        );
+        assert!(!i.is_pull_request());
+    }
+
+    #[test]
+    fn is_pull_request_false_when_pull_segment_not_followed_by_digit() {
+        // A repo literally named "pull" shouldn't trip the fallback.
+        let i = issue(
+            r#"{"number":7,"title":"t","html_url":"https://github.com/o/r/issues/pull/abc",
+                "user":{"login":"u","html_url":"h"},"labels":[]}"#,
+        );
+        assert!(!i.is_pull_request());
+    }
+
+    #[test]
+    fn parses_pull_request_payload_with_all_fields() {
+        let p: PrPayload = serde_json::from_str(
+            r#"{
+                "action":"opened",
+                "pull_request":{
+                    "number":42,"title":"Add feature","html_url":"https://github.com/o/r/pull/42",
+                    "user":{"login":"alice","html_url":"https://github.com/alice"},
+                    "body":"Description","merged":false,"draft":true,
+                    "base":{"ref":"main"},"head":{"ref":"feat/x"}
+                },
+                "repository":{"full_name":"o/r","html_url":"https://github.com/o/r"}
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(p.action, "opened");
+        assert_eq!(p.pull_request.number, 42);
+        assert!(p.pull_request.draft);
+        assert_eq!(p.pull_request.merged, Some(false));
+        assert_eq!(p.pull_request.base.ref_name, "main");
+        assert_eq!(p.pull_request.head.ref_name, "feat/x");
+        assert_eq!(p.repository.full_name, "o/r");
+    }
+
+    #[test]
+    fn parses_pull_request_with_optional_fields_absent() {
+        // body and merged are optional; draft is required.
+        let p: PrPayload = serde_json::from_str(
+            r#"{
+                "action":"reopened",
+                "pull_request":{
+                    "number":1,"title":"t","html_url":"h",
+                    "user":{"login":"u","html_url":"h"},
+                    "draft":false,"base":{"ref":"main"},"head":{"ref":"x"}
+                },
+                "repository":{"full_name":"o/r","html_url":"h"}
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(p.pull_request.body, None);
+        assert_eq!(p.pull_request.merged, None);
+    }
+
+    #[test]
+    fn parses_push_payload() {
+        let p: PushPayload = serde_json::from_str(
+            r#"{
+                "ref":"refs/heads/main","after":"abc123","compare":"https://github.com/o/r/compare/x",
+                "pusher":{"name":"bob"},
+                "commits":[{"id":"abcdef1234567","message":"fix: thing\n\nbody","url":"https://c/1"}],
+                "repository":{"full_name":"o/r","html_url":"h"}
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(p.ref_name, "refs/heads/main");
+        assert_eq!(p.after, "abc123");
+        assert_eq!(p.pusher.name, "bob");
+        assert_eq!(p.commits.len(), 1);
+        assert_eq!(p.commits[0].id, "abcdef1234567");
+    }
+
+    #[test]
+    fn parses_release_payload() {
+        let p: ReleasePayload = serde_json::from_str(
+            r#"{
+                "action":"published",
+                "release":{
+                    "tag_name":"v1.0.0","name":"First","html_url":"h","body":"notes",
+                    "draft":false,"prerelease":false,
+                    "author":{"login":"u","html_url":"h"}
+                },
+                "repository":{"full_name":"o/r","html_url":"h"}
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(p.release.tag_name, "v1.0.0");
+        assert_eq!(p.release.name.as_deref(), Some("First"));
+        assert!(!p.release.prerelease);
+    }
+
+    #[test]
+    fn parses_create_and_delete_payloads() {
+        let c: CreatePayload = serde_json::from_str(
+            r#"{"ref":"feat/x","ref_type":"branch",
+                "repository":{"full_name":"o/r","html_url":"h"},
+                "sender":{"login":"u","html_url":"h"}}"#,
+        )
+        .unwrap();
+        assert_eq!(c.ref_name, "feat/x");
+        assert_eq!(c.ref_type, "branch");
+
+        let d: DeletePayload = serde_json::from_str(
+            r#"{"ref":"v1.0.0","ref_type":"tag",
+                "repository":{"full_name":"o/r","html_url":"h"},
+                "sender":{"login":"u","html_url":"h"}}"#,
+        )
+        .unwrap();
+        assert_eq!(d.ref_type, "tag");
+    }
+}

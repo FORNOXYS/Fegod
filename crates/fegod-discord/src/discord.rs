@@ -116,3 +116,96 @@ pub async fn send_webhook(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn impact_color_resolved_wins_over_impact() {
+        // A resolved incident is always green, regardless of impact.
+        assert_eq!(impact_color(Some("critical"), "resolved"), COLOR_RESOLVED);
+        assert_eq!(impact_color(None, "resolved"), COLOR_RESOLVED);
+    }
+
+    #[test]
+    fn impact_color_status_takes_priority_over_impact() {
+        // Known statuses map to their own color and ignore the impact field.
+        assert_eq!(
+            impact_color(Some("critical"), "investigating"),
+            COLOR_INVESTIGATING
+        );
+        assert_eq!(
+            impact_color(Some("critical"), "identified"),
+            COLOR_IDENTIFIED
+        );
+        assert_eq!(
+            impact_color(Some("critical"), "monitoring"),
+            COLOR_MONITORING
+        );
+    }
+
+    #[test]
+    fn impact_color_falls_back_to_impact_for_unknown_status() {
+        assert_eq!(
+            impact_color(Some("critical"), "unknown"),
+            COLOR_MAJOR_OUTAGE
+        );
+        assert_eq!(impact_color(Some("major"), "unknown"), COLOR_MAJOR_OUTAGE);
+        assert_eq!(impact_color(Some("minor"), "unknown"), COLOR_PARTIAL_OUTAGE);
+        assert_eq!(impact_color(Some("maintenance"), "unknown"), COLOR_DEGRADED);
+    }
+
+    #[test]
+    fn impact_color_defaults_to_investigating_when_nothing_matches() {
+        assert_eq!(impact_color(None, "unknown"), COLOR_INVESTIGATING);
+        assert_eq!(impact_color(Some("weird"), "unknown"), COLOR_INVESTIGATING);
+    }
+
+    #[test]
+    fn component_status_color_maps_known_statuses() {
+        assert_eq!(component_status_color("operational"), COLOR_OPERATIONAL);
+        assert_eq!(
+            component_status_color("degraded_performance"),
+            COLOR_DEGRADED
+        );
+        assert_eq!(
+            component_status_color("partial_outage"),
+            COLOR_PARTIAL_OUTAGE
+        );
+        assert_eq!(component_status_color("major_outage"), COLOR_MAJOR_OUTAGE);
+    }
+
+    #[test]
+    fn component_status_color_unknown_is_neutral_gray() {
+        assert_eq!(component_status_color("under_maintenance"), 0x95A5A6);
+        assert_eq!(component_status_color(""), 0x95A5A6);
+    }
+
+    #[test]
+    fn format_status_humanizes_known_and_passes_through_unknown() {
+        assert_eq!(format_status("operational"), "Operational");
+        assert_eq!(
+            format_status("degraded_performance"),
+            "Degraded Performance"
+        );
+        assert_eq!(format_status("under_maintenance"), "Under Maintenance");
+        assert_eq!(format_status("resolved"), "Resolved");
+        // Unknown statuses pass through verbatim.
+        assert_eq!(format_status("something_else"), "something_else");
+    }
+
+    #[test]
+    fn status_emoji_maps_statuses() {
+        assert_eq!(status_emoji("operational"), "✅");
+        assert_eq!(status_emoji("resolved"), "✅");
+        assert_eq!(status_emoji("degraded_performance"), "⚠️");
+        assert_eq!(status_emoji("identified"), "⚠️");
+        assert_eq!(status_emoji("partial_outage"), "🟠");
+        assert_eq!(status_emoji("monitoring"), "🟠");
+        assert_eq!(status_emoji("major_outage"), "🔴");
+        assert_eq!(status_emoji("investigating"), "🔵");
+        assert_eq!(status_emoji("under_maintenance"), "🔧");
+        assert_eq!(status_emoji("mystery"), "❓");
+    }
+}
