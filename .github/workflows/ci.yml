@@ -70,6 +70,9 @@ jobs:
       - name: cargo build
         run: cargo build --workspace --all-targets
 
+      - name: cargo test
+        run: cargo test --workspace
+
   frontend:
     name: Frontend (Next.js)
     needs: changes
@@ -96,3 +99,11 @@ jobs:
 
       - name: Build
         run: bun run build
+
+  version-lockstep:
+    name: Version lockstep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Cargo.toml ↔ frontend/package.json version lockstep
+        run: ./scripts/check-version-lockstep.sh
