@@ -166,3 +166,130 @@ fn parse_unix(s: &str) -> i64 {
         .map(|dt| dt.timestamp())
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fegod_discord::discord::{
+        COLOR_IDENTIFIED, COLOR_MAJOR_OUTAGE, COLOR_MONITORING, COLOR_RESOLVED,
+    };
+
+    const NOW: &str = "2026-07-09T12:00:00+00:00";
+
+    fn incident(json: &str) -> Incident {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn parse_unix_valid_rfc3339() {
+        // 2021-01-01T00:00:00Z == 1609459200
+        assert_eq!(parse_unix("2021-01-01T00:00:00Z"), 1_609_459_200);
+        // Offset is respected.
+        assert_eq!(
+            parse_unix("2021-01-01T00:00:00+00:00"),
+            parse_unix("2021-01-01T01:00:00+01:00")
+        );
+    }
+
+    #[test]
+    fn parse_unix_invalid_returns_zero() {
+        assert_eq!(parse_unix(""), 0);
+        assert_eq!(parse_unix("not a date"), 0);
+        assert_eq!(parse_unix("2021-01-01"), 0);
+    }
+
+    #[test]
+    fn incident_color_prefers_status_over_impact() {
+        // resolved wins even with a critical impact.
+        let inc = incident(r#"{"id":"i","name":"n","status":"resolved","impact":"critical"}"#);
+        assert_eq!(
+            build_incident_message(&inc, NOW).embeds[0].color,
+            COLOR_RESOLVED
+        );
+
+        // A known status maps to its own color, ignoring impact.
+        let inc = incident(r#"{"id":"i","name":"n","status":"monitoring","impact":"critical"}"#);
+        assert_eq!(
+            build_incident_message(&inc, NOW).embeds[0].color,
+            COLOR_MONITORING
+        );
+    }
+
+    #[test]
+    fn incident_color_falls_back_to_impact_for_unknown_status() {
+        let inc = incident(r#"{"id":"i","name":"n","status":"weird","impact":"critical"}"#);
+        assert_eq!(
+            build_incident_message(&inc, NOW).embeds[0].color,
+            COLOR_MAJOR_OUTAGE
+        );
+    }
+
+    #[test]
+    fn incident_description_prefers_latest_update_then_body() {
+        // latest update body wins over the top-level body.
+        let inc = incident(
+            r#"{"id":"i","name":"n","status":"identified","body":"top body",
+                "incident_updates":[{"id":"u","status":"identified","body":"update body"}]}"#,
+        );
+        let msg = build_incident_message(&inc, NOW);
+        assert_eq!(msg.embeds[0].description, "update body");
+        assert_eq!(msg.embeds[0].color, COLOR_IDENTIFIED);
+
+        // Falls back to top-level body when there is no update.
+        let inc = incident(r#"{"id":"i","name":"n","status":"identified","body":"top body"}"#);
+        assert_eq!(
+            build_incident_message(&inc, NOW).embeds[0].description,
+            "top body"
+        );
+
+        // Falls back to placeholder when neither is present.
+        let inc = incident(r#"{"id":"i","name":"n","status":"identified"}"#);
+        assert_eq!(
+            build_incident_message(&inc, NOW).embeds[0].description,
+            "No details provided."
+        );
+    }
+
+    #[test]
+    fn incident_fields_include_opened_and_resolved_timestamps() {
+        let inc = incident(
+            r#"{"id":"i","name":"n","status":"resolved","impact":"minor",
+                "created_at":"2021-01-01T00:00:00Z","resolved_at":"2021-01-01T01:00:00Z"}"#,
+        );
+        let msg = build_incident_message(&inc, NOW);
+        let names: Vec<&str> = msg.embeds[0]
+            .fields
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect();
+        assert!(names.contains(&"Status"));
+        assert!(names.contains(&"Impact"));
+        assert!(names.contains(&"Opened"));
+        assert!(names.contains(&"Resolved"));
+    }
+
+    #[test]
+    fn component_message_renders_transition_when_update_present() {
+        let component: Component =
+            serde_json::from_str(r#"{"id":"c","name":"Console","status":"major_outage"}"#).unwrap();
+        let update: ComponentUpdate =
+            serde_json::from_str(r#"{"old_status":"operational","new_status":"major_outage"}"#)
+                .unwrap();
+        let msg = build_component_message(&component, Some(&update), NOW);
+        let desc = &msg.embeds[0].description;
+        assert!(desc.contains("Operational"));
+        assert!(desc.contains("Major Outage"));
+        assert!(desc.contains("changed from"));
+    }
+
+    #[test]
+    fn component_message_without_update_shows_current_status() {
+        let component: Component =
+            serde_json::from_str(r#"{"id":"c","name":"Console","status":"operational"}"#).unwrap();
+        let msg = build_component_message(&component, None, NOW);
+        assert_eq!(
+            msg.embeds[0].description,
+            "**Console** is now **Operational**."
+        );
+    }
+}

@@ -189,3 +189,83 @@ pub fn shuffle_vec<T>(v: &mut [T]) {
         v.swap(i, j);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_ms_under_an_hour_is_mm_ss() {
+        assert_eq!(format_ms(0), "00:00");
+        assert_eq!(format_ms(999), "00:00"); // sub-second truncates down
+        assert_eq!(format_ms(1_000), "00:01");
+        assert_eq!(format_ms(61_000), "01:01");
+        assert_eq!(format_ms(59 * 60 * 1000 + 59_000), "59:59");
+    }
+
+    #[test]
+    fn format_ms_hour_or_more_is_hh_mm_ss() {
+        assert_eq!(format_ms(60 * 60 * 1000), "01:00:00");
+        assert_eq!(format_ms(60 * 60 * 1000 + 61_000), "01:01:01");
+        // 100 hours still renders (zero-padded to two digits minimum).
+        assert_eq!(format_ms(100 * 60 * 60 * 1000), "100:00:00");
+    }
+
+    #[test]
+    fn progress_bar_zero_length_is_empty_track() {
+        let bar = progress_bar(0, 0);
+        assert_eq!(bar.chars().count(), 22);
+        assert!(bar.chars().all(|c| c == '─'));
+    }
+
+    #[test]
+    fn progress_bar_scales_fill_to_position() {
+        // Start: no filled cells.
+        assert_eq!(progress_bar(0, 100), "░".repeat(20));
+        // Halfway: 10 filled cells.
+        assert_eq!(
+            progress_bar(50, 100),
+            format!("{}{}", "▓".repeat(10), "░".repeat(10))
+        );
+        // Full: all 20 filled.
+        assert_eq!(progress_bar(100, 100), "▓".repeat(20));
+    }
+
+    #[test]
+    fn progress_bar_clamps_when_position_exceeds_length() {
+        // Overshooting position must not exceed 20 filled cells.
+        assert_eq!(progress_bar(500, 100), "▓".repeat(20));
+    }
+
+    #[test]
+    fn loop_mode_cycles_off_track_queue_off() {
+        assert_eq!(LoopMode::Off.cycle(), LoopMode::Track);
+        assert_eq!(LoopMode::Track.cycle(), LoopMode::Queue);
+        assert_eq!(LoopMode::Queue.cycle(), LoopMode::Off);
+    }
+
+    #[test]
+    fn loop_mode_default_is_off() {
+        assert_eq!(LoopMode::default(), LoopMode::Off);
+    }
+
+    #[test]
+    fn shuffle_vec_preserves_all_elements() {
+        let mut v: Vec<u32> = (0..50).collect();
+        shuffle_vec(&mut v);
+        let mut sorted = v.clone();
+        sorted.sort();
+        assert_eq!(sorted, (0..50).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn shuffle_vec_handles_empty_and_single() {
+        let mut empty: Vec<u32> = vec![];
+        shuffle_vec(&mut empty);
+        assert!(empty.is_empty());
+
+        let mut single = vec![42];
+        shuffle_vec(&mut single);
+        assert_eq!(single, vec![42]);
+    }
+}
