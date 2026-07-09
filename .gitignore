@@ -37,4 +37,6 @@ server.pid
 server.log
 
 # Claude
-.claude/settings.local.json
+.claude/
+!.claude/.gitkeep
+!.claude/.settings.json
