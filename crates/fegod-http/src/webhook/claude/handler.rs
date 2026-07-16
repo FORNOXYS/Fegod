@@ -1,6 +1,5 @@
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
-use tracing::{error, info};
 
 use super::dto::{Component, ComponentUpdate, Incident, WebhookPayload};
 use fegod_discord::discord::{
@@ -26,7 +25,7 @@ pub(super) async fn handle_claude_status_webhook(
     State(state): State<AppState>,
     Json(payload): Json<WebhookPayload>,
 ) -> StatusCode {
-    info!("Received status.claude.ai webhook");
+    tracing::info!("Received status.claude.ai webhook");
     tracing::debug!(
         "Payload: incident={} component={}",
         payload.incident.is_some(),
@@ -41,18 +40,18 @@ pub(super) async fn handle_claude_status_webhook(
         let update = payload.component_update.as_ref();
         build_component_message(component, update, &now)
     } else {
-        info!("Unknown webhook payload, skipping");
+        tracing::info!("Unknown webhook payload, skipping");
         return StatusCode::OK;
     };
 
     if let Err(e) =
         discord::send_webhook(&state.client, &state.claude_status_webhook_url, &message).await
     {
-        error!("Failed to send Discord webhook: {}", e);
+        tracing::error!("Failed to send Discord webhook: {}", e);
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
 
-    info!("Discord webhook sent successfully");
+    tracing::info!("Discord webhook sent successfully");
     StatusCode::OK
 }
 

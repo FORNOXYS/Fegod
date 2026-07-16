@@ -29,11 +29,11 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "5.1.2"
+version = "5.2.0"
 
 [workspace.dependencies]
 anyhow = "1"
-axum = {version = "0.7", features = ["json"]}
+axum = {version = "0.8", features = ["json"]}
 chrono = {version = "0.4", features = ["serde"]}
 dotenvy = "0.15"
 fegod-core = {path = "crates/fegod-core"}
@@ -53,8 +53,8 @@ tokio = {version = "1", features = ["full"]}
 tower-http = {version = "0.5", features = ["cors", "trace"]}
 tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter"]}
-utoipa = {version = "4", features = ["axum_extras", "chrono"]}
-utoipa-redoc = {version = "4", features = ["axum"]}
+utoipa = {version = "5", features = ["axum_extras", "chrono"]}
+utoipa-redoc = {version = "6", features = ["axum"]}
 
 [patch.crates-io]
 audiopus_sys = {path = "vendor/audiopus_sys"}
