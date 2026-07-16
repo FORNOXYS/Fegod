@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libopus-dev cmake
+        run: sudo apt-get update && sudo apt-get install -y libopus-dev cmake jq
 
       - name: Install Rust toolchain
         # Pinned — keep the version in sync with rust-toolchain.toml
@@ -71,11 +71,20 @@ jobs:
 
       - name: Enforce crate layering (#87)
         # Adapter crates must not depend on each other: fegod-http must never
-        # pull in fegod-discord. Shared types live in the fegod-notify /
+        # depend on fegod-discord. Shared types live in the fegod-notify /
         # fegod-player leaf crates instead. Fail loudly if the edge comes back.
+        #
+        # Query the resolved graph via `cargo metadata` (authoritative JSON,
+        # unlike scraping `cargo tree` text) and count fegod-http's declared
+        # dependencies named fegod-discord. Capturing each command's output into
+        # a variable under `set -euo pipefail` means a cargo/jq failure aborts the
+        # step loudly instead of passing vacuously (an `if cmd | grep` pipeline
+        # would swallow a cargo error as "no match" and go green).
         run: |
-          if cargo tree --package fegod-http --prefix none --no-dedupe --edges normal \
-               | grep -qi '^fegod-discord'; then
+          set -euo pipefail
+          meta="$(cargo metadata --format-version 1 --no-deps)"
+          edge="$(printf '%s' "$meta" | jq -r '[.packages[] | select(.name=="fegod-http") | .dependencies[]?.name | select(.=="fegod-discord")] | length')"
+          if [ "$edge" != "0" ]; then
             echo "::error::fegod-http must not depend on fegod-discord — see issue #87 (use fegod-notify / fegod-player)"
             exit 1
           fi
