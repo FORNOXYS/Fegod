@@ -13,7 +13,7 @@ use utoipa_redoc::{Redoc, Servable};
 #[derive(OpenApi)]
 #[openapi(info(
     title = "Fegod",
-    version = "0.0.0",
+    version = "0.0.0", // overridden at runtime from CARGO_PKG_VERSION (see below)
     description = "Discord bot and webhook gateway for FORNOXYS.",
     contact(name = "FORNOXYS", url = "https://github.com/FORNOXYS/Fegod")
 ))]
