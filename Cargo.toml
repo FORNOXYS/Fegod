@@ -30,7 +30,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "5.4.0"
+version = "5.5.0"
 
 [workspace.dependencies]
 anyhow = "1"
