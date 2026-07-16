@@ -16,6 +16,8 @@ fi
 # ── Frontend ────────────────────────────────────────────────────────────────────
 if echo "$STAGED" | grep -qE '^frontend/'; then
   echo ">>> frontend lint-staged"
+  # lint-staged reads its config from the "lint-staged" key in frontend/package.json.
+  # There is no husky here — this hook is the only thing that runs it.
   (cd frontend && bun x lint-staged --relative)
 
   echo ">>> frontend typecheck"

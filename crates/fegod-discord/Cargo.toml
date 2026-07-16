@@ -6,8 +6,6 @@ version.workspace = true
 [dependencies]
 fegod-core = {workspace = true}
 anyhow = {workspace = true}
-axum = {workspace = true}
-chrono = {workspace = true}
 jsonwebtoken = {workspace = true}
 lavalink-rs = {workspace = true}
 poise = {workspace = true}
@@ -18,4 +16,3 @@ serenity = {workspace = true}
 songbird = {workspace = true}
 tokio = {workspace = true}
 tracing = {workspace = true}
-utoipa = {workspace = true}
