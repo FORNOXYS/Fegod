@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Bump the release version in Cargo.toml AND frontend/package.json in lockstep.
+# Bump the release version in Cargo.toml, frontend/package.json AND
+# frontend/openapi.json in lockstep.
 #
-# The backend ([workspace.package].version) and the frontend
-# (frontend/package.json .version) move together on every release
-# (see CONTRIBUTING.md). Editing them by hand is easy to get half-right; this
-# script rewrites both in the exact spots check-version-lockstep.sh reads,
-# refreshes Cargo.lock, and optionally makes the release commit + tag.
+# The backend ([workspace.package].version), the frontend
+# (frontend/package.json .version), and the committed OpenAPI spec
+# (frontend/openapi.json .info.version — generated from CARGO_PKG_VERSION)
+# move together on every release (see CONTRIBUTING.md). Editing them by hand
+# is easy to get half-right; this script rewrites all three in the exact spots
+# check-version-lockstep.sh reads, refreshes Cargo.lock, and optionally makes
+# the release commit + tag.
 #
 # Usage (run from anywhere):
 #   ./scripts/bump-version.sh 5.2.0          — set an explicit version
@@ -17,8 +20,8 @@
 #   ./scripts/bump-version.sh minor --tag --push    — commit, tag, push both
 #
 # Flags:
-#   --commit   stage Cargo.toml Cargo.lock frontend/package.json and commit
-#              "chore: bump version to X.Y.Z"
+#   --commit   stage Cargo.toml Cargo.lock frontend/package.json
+#              frontend/openapi.json and commit "chore: bump version to X.Y.Z"
 #   --tag      create annotated tag vX.Y.Z (implies --commit)
 #   --push     push the commit (current branch) and, if tagged, the tag
 #              (implies --commit)
@@ -28,6 +31,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cargo_toml="$repo_root/Cargo.toml"
 pkg_json="$repo_root/frontend/package.json"
+openapi_json="$repo_root/frontend/openapi.json"
 
 do_commit=false
 do_tag=false
@@ -42,7 +46,7 @@ for arg in "$@"; do
     --push)     do_push=true; do_commit=true ;;
     --no-check) run_check=false ;;
     -h|--help)
-      sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
@@ -128,9 +132,24 @@ awk -v new="$new_version" '
 ' "$pkg_json" >"$pkg_json.tmp"
 mv "$pkg_json.tmp" "$pkg_json"
 
+# --- Rewrite frontend/openapi.json: only info.version (the first string-valued
+# "version" key — HealthResponse's "version" maps to an object, so it can't
+# match). The spec is generated from CARGO_PKG_VERSION, so this textual edit
+# produces exactly what `cargo run -p fegod-http --example openapi` would;
+# CI regenerates and diffs the spec, catching any real drift. ---
+awk -v new="$new_version" '
+  !done && /"version"[[:space:]]*:[[:space:]]*"/ {
+    sub(/"version"[[:space:]]*:[[:space:]]*"[^"]*"/, "\"version\": \"" new "\"")
+    done = 1
+  }
+  { print }
+' "$openapi_json" >"$openapi_json.tmp"
+mv "$openapi_json.tmp" "$openapi_json"
+
 echo "bumped $current -> $new_version"
 echo "  Cargo.toml   [workspace.package].version"
 echo "  frontend/package.json .version"
+echo "  frontend/openapi.json .info.version"
 
 # Refresh Cargo.lock so the bump lands in the same commit (matches the
 # documented release flow: cargo check updates the lockfile).
@@ -144,7 +163,7 @@ fi
 
 if $do_commit; then
   cd "$repo_root"
-  git add Cargo.toml Cargo.lock frontend/package.json
+  git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json
   git commit -m "chore: bump version to $new_version"
   echo "committed: chore: bump version to $new_version"
   if $do_tag; then
@@ -165,6 +184,6 @@ if $do_commit; then
 else
   echo
   echo "next: review the diff, then commit (or re-run with --commit [--tag] [--push]):"
-  echo "  git add Cargo.toml Cargo.lock frontend/package.json"
+  echo "  git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json"
   echo "  git commit -m \"chore: bump version to $new_version\""
 fi
