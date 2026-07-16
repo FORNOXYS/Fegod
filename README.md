@@ -65,7 +65,7 @@ The Rust binary serves only `/api/*` and `/webhook/*`. Everything else (home pag
 
 ## Requirements
 
-- Rust 1.75+ (workspace uses edition 2021)
+- Rust 1.95 — pinned via `rust-toolchain.toml` (workspace uses edition 2021)
 - [Bun](https://bun.sh) (for the Next.js frontend)
 - A Discord bot token
 - A Discord channel webhook URL (for Claude status alerts)

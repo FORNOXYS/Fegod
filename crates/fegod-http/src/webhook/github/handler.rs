@@ -636,7 +636,7 @@ fn verify_signature(body: &[u8], secret: &str, header: Option<&str>) -> bool {
 }
 
 fn decode_hex(s: &str) -> Result<Vec<u8>, ()> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return Err(());
     }
     (0..s.len())
