@@ -69,6 +69,18 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Enforce crate layering (#87)
+        # Adapter crates must not depend on each other: fegod-http must never
+        # pull in fegod-discord. Shared types live in the fegod-notify /
+        # fegod-player leaf crates instead. Fail loudly if the edge comes back.
+        run: |
+          if cargo tree --package fegod-http --prefix none --no-dedupe --edges normal \
+               | grep -qi '^fegod-discord'; then
+            echo "::error::fegod-http must not depend on fegod-discord — see issue #87 (use fegod-notify / fegod-player)"
+            exit 1
+          fi
+          echo "OK: fegod-http does not depend on fegod-discord"
+
       - name: cargo build
         run: cargo build --workspace --all-targets
 

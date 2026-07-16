@@ -25,6 +25,8 @@ members = [
   "crates/fegod-core",
   "crates/fegod-http",
   "crates/fegod-discord",
+  "crates/fegod-notify",
+  "crates/fegod-player",
 ]
 resolver = "2"
 
@@ -40,6 +42,8 @@ dotenvy = "0.15"
 fegod-core = {path = "crates/fegod-core"}
 fegod-discord = {path = "crates/fegod-discord"}
 fegod-http = {path = "crates/fegod-http"}
+fegod-notify = {path = "crates/fegod-notify"}
+fegod-player = {path = "crates/fegod-player"}
 hmac = "0.12"
 jsonwebtoken = "10"
 lavalink-rs = {version = "0.15", features = ["serenity", "songbird"]}

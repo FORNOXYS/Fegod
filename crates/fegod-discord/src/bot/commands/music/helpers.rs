@@ -1,78 +1,14 @@
 use crate::bot::{Context, Error};
 use lavalink_rs::player_context::{PlayerContext, TrackInQueue};
-use parking_lot::Mutex;
 use poise::serenity_prelude as serenity;
 use std::ops::Deref;
 use std::sync::Arc;
-use tokio::task::JoinHandle;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub enum LoopMode {
-    #[default]
-    Off,
-    Track,
-    Queue,
-}
-
-impl LoopMode {
-    pub fn cycle(self) -> Self {
-        match self {
-            LoopMode::Off => LoopMode::Track,
-            LoopMode::Track => LoopMode::Queue,
-            LoopMode::Queue => LoopMode::Off,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            LoopMode::Off => "Loop: Off",
-            LoopMode::Track => "Loop: Track",
-            LoopMode::Queue => "Loop: Queue",
-        }
-    }
-
-    pub fn emoji(self) -> &'static str {
-        match self {
-            LoopMode::Off | LoopMode::Queue => "🔁",
-            LoopMode::Track => "🔂",
-        }
-    }
-}
-
-pub struct PlayerData {
-    pub loop_mode: Mutex<LoopMode>,
-    pub guild_id: serenity::GuildId,
-    pub songbird: Arc<songbird::Songbird>,
-    pub idle_task: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl PlayerData {
-    pub fn new(guild_id: serenity::GuildId, songbird: Arc<songbird::Songbird>) -> Self {
-        Self {
-            loop_mode: Mutex::new(LoopMode::Off),
-            guild_id,
-            songbird,
-            idle_task: Mutex::new(None),
-        }
-    }
-
-    pub fn cancel_idle_task(&self) {
-        if let Some(handle) = self.idle_task.lock().take() {
-            handle.abort();
-        }
-    }
-}
-
-/// The current loop mode for a player, or `Off` if the player data is
-/// unavailable. Canonical home for what used to be copied in the controls
-/// handler, the HTTP music handler, and the Lavalink `track_end` hook.
-pub fn get_loop_mode(player: &PlayerContext) -> LoopMode {
-    player
-        .data::<PlayerData>()
-        .ok()
-        .map(|d| *d.loop_mode.lock())
-        .unwrap_or(LoopMode::Off)
-}
+/// Player state (`PlayerData`, `LoopMode`) and the `get_loop_mode` / `format_ms`
+/// helpers now live in the dependency-light `fegod-player` leaf crate. Re-export
+/// them here so the bot's music commands keep importing from `helpers::`
+/// unchanged, and so `fegod-http` no longer has to reach through this crate.
+pub use fegod_player::{format_ms, get_loop_mode, LoopMode, PlayerData};
 
 /// Snapshot the pending queue (everything after the current track) as a `Vec`.
 pub async fn queue_tracks(player: &PlayerContext) -> Result<Vec<TrackInQueue>, Error> {
@@ -118,19 +54,6 @@ pub async fn next_interaction(
         .message_id(msg_id)
         .timeout(remaining)
         .await
-}
-
-pub fn format_ms(ms: u64) -> String {
-    let total_secs = ms / 1000;
-    let mins = total_secs / 60;
-    let secs = total_secs % 60;
-    if mins >= 60 {
-        let hours = mins / 60;
-        let mins_rem = mins % 60;
-        format!("{hours:02}:{mins_rem:02}:{secs:02}")
-    } else {
-        format!("{mins:02}:{secs:02}")
-    }
 }
 
 pub fn progress_bar(position_ms: u64, length_ms: u64) -> String {
@@ -263,23 +186,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn format_ms_under_an_hour_is_mm_ss() {
-        assert_eq!(format_ms(0), "00:00");
-        assert_eq!(format_ms(999), "00:00"); // sub-second truncates down
-        assert_eq!(format_ms(1_000), "00:01");
-        assert_eq!(format_ms(61_000), "01:01");
-        assert_eq!(format_ms(59 * 60 * 1000 + 59_000), "59:59");
-    }
-
-    #[test]
-    fn format_ms_hour_or_more_is_hh_mm_ss() {
-        assert_eq!(format_ms(60 * 60 * 1000), "01:00:00");
-        assert_eq!(format_ms(60 * 60 * 1000 + 61_000), "01:01:01");
-        // 100 hours still renders (zero-padded to two digits minimum).
-        assert_eq!(format_ms(100 * 60 * 60 * 1000), "100:00:00");
-    }
-
-    #[test]
     fn progress_bar_zero_length_is_empty_track() {
         let bar = progress_bar(0, 0);
         assert_eq!(bar.chars().count(), 22);
@@ -303,18 +209,6 @@ mod tests {
     fn progress_bar_clamps_when_position_exceeds_length() {
         // Overshooting position must not exceed 20 filled cells.
         assert_eq!(progress_bar(500, 100), "▓".repeat(20));
-    }
-
-    #[test]
-    fn loop_mode_cycles_off_track_queue_off() {
-        assert_eq!(LoopMode::Off.cycle(), LoopMode::Track);
-        assert_eq!(LoopMode::Track.cycle(), LoopMode::Queue);
-        assert_eq!(LoopMode::Queue.cycle(), LoopMode::Off);
-    }
-
-    #[test]
-    fn loop_mode_default_is_off() {
-        assert_eq!(LoopMode::default(), LoopMode::Off);
     }
 
     #[test]

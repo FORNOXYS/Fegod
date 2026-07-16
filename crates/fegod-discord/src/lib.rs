@@ -1,9 +1,7 @@
 mod bot;
 mod config;
-pub mod discord;
 mod util;
 
-pub use bot::commands::music::helpers::{format_ms, get_loop_mode, LoopMode, PlayerData};
 pub use config::BotConfig;
 
 use lavalink_rs::prelude::LavalinkClient;
