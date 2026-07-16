@@ -40,7 +40,7 @@ fegod-core = {path = "crates/fegod-core"}
 fegod-discord = {path = "crates/fegod-discord"}
 fegod-http = {path = "crates/fegod-http"}
 hmac = "0.12"
-jsonwebtoken = "9"
+jsonwebtoken = "10"
 lavalink-rs = {version = "0.15", features = ["serenity", "songbird"]}
 poise = "0.6"
 reqwest = {version = "0.12", features = ["json", "native-tls"]}
