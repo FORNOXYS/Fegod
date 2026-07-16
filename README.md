@@ -167,7 +167,7 @@ Or use the `/api-docs` Discord command to get the full base URL.
 | `LAVALINK_PASSWORD`                 | No       | —                                                                        | Lavalink server password                                    |
 | `ANTHROPIC_API_KEY`                 | No       | —                                                                        | Anthropic API key for AI-generated `/report` titles         |
 | `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`                                              | Model for AI-generated `/report` titles                     |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=info` | Log filter                                           |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info` | Log filter                     |
 
 ### Frontend (`frontend/.env`)
 
@@ -185,19 +185,21 @@ Or use the `/api-docs` Discord command to get the full base URL.
 
 ## Project layout
 
-A Cargo workspace with a single binary (`fegod`) and three library crates, plus an independent Next.js frontend:
+A Cargo workspace with a single binary (`fegod`) and five library crates, plus an independent Next.js frontend. The crates split into dependency-light **leaf** crates (shared types, depend on nothing else in the workspace) and **adapter** crates that talk to the outside world — adapters depend on leaf crates but never on each other:
 
 ```
 .
 ├── src/main.rs                       — env, AppState, tokio::select!(http, bot)
 ├── crates/
-│   ├── fegod-core/                   — env helpers + tracing init
-│   ├── fegod-http/                   — /api/* (health, music) + /webhook/* (claude, github)
-│   └── fegod-discord/                — Discord bot, slash commands, Lavalink, Discord webhook helper
+│   ├── fegod-core/       leaf        — env helpers + tracing init
+│   ├── fegod-notify/     leaf        — Discord-webhook types + send_webhook (reqwest/serde/anyhow)
+│   ├── fegod-player/     leaf        — music player state: PlayerData, LoopMode, get_loop_mode, format_ms
+│   ├── fegod-http/       adapter     — /api/* (health, music) + /webhook/* (claude, github); deps: fegod-notify, fegod-player
+│   └── fegod-discord/    adapter     — Discord bot, slash commands, Lavalink; deps: fegod-player
 └── frontend/                         — Next.js 15 (React, Tailwind, Redux Toolkit, lucide-react)
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the deeper architecture walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+See [docs/crates.md](docs/crates.md) for the per-crate responsibilities, the dependency-layering rules, and a step-by-step guide to **adding a new crate**. [CLAUDE.md](CLAUDE.md) has the deeper architecture walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) covers the contribution workflow.
 
 ## Development
 
