@@ -19,6 +19,7 @@ const GITHUB_AVATAR_URL: &str =
 #[utoipa::path(
     post,
     path = "/webhook/github",
+    request_body(content = String, description = "Raw GitHub webhook payload (JSON)"),
     params(
         ("x-github-event" = String, Header, description = "GitHub event type (`issues`, `pull_request`, `push`, `release`, `watch`, `fork`, `create`, `delete`, `pull_request_review`, `ping`)"),
         ("x-hub-signature-256" = Option<String>, Header, description = "HMAC-SHA256 hex digest of the payload prefixed with `sha256=`"),
