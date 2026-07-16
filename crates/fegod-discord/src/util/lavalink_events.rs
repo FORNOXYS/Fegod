@@ -1,4 +1,4 @@
-use crate::bot::commands::music::helpers::LoopMode;
+use crate::bot::commands::music::helpers::{get_loop_mode, LoopMode};
 use crate::bot::commands::music::PlayerData;
 use lavalink_rs::{model::events, prelude::*};
 use std::sync::Arc;
@@ -48,13 +48,7 @@ pub async fn track_end(client: LavalinkClient, _session_id: String, event: &even
         return;
     };
 
-    let loop_mode = player
-        .data::<PlayerData>()
-        .ok()
-        .map(|d| *d.loop_mode.lock().unwrap())
-        .unwrap_or(LoopMode::Off);
-
-    match loop_mode {
+    match get_loop_mode(&player) {
         LoopMode::Off => {
             let is_empty = player
                 .get_queue()

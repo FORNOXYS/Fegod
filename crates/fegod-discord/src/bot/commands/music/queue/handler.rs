@@ -1,4 +1,6 @@
-use super::super::helpers::{format_ms, lavalink_guard, player_guard};
+use super::super::helpers::{
+    format_ms, lavalink_guard, next_interaction, player_guard, queue_tracks, replace_queue,
+};
 use crate::bot::{check_channel, Context, Error};
 use lavalink_rs::player_context::TrackInQueue;
 use poise::serenity_prelude as serenity;
@@ -63,7 +65,7 @@ pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
         ctx.author().name
     );
 
-    let tracks: Vec<TrackInQueue> = player.get_queue().get_queue().await?.into_iter().collect();
+    let tracks = queue_tracks(&player).await?;
     let now_playing = player
         .get_player()
         .await
@@ -92,19 +94,7 @@ pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
 
-    loop {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        let Some(interaction) = serenity::collector::ComponentInteractionCollector::new(&shard)
-            .message_id(msg_id)
-            .timeout(remaining)
-            .await
-        else {
-            break;
-        };
-
+    while let Some(interaction) = next_interaction(&shard, msg_id, deadline).await {
         tracing::debug!(
             "queue panel button pressed: {:?} (page {})",
             interaction.data.custom_id,
@@ -122,7 +112,7 @@ pub async fn queue(ctx: Context<'_>) -> Result<(), Error> {
             _ => continue,
         }
 
-        let fresh: Vec<TrackInQueue> = player.get_queue().get_queue().await?.into_iter().collect();
+        let fresh = queue_tracks(&player).await?;
         let fresh_now = player
             .get_player()
             .await
@@ -189,8 +179,7 @@ pub async fn queue_remove(
         position
     );
 
-    let queue_ref = player.get_queue();
-    let mut tracks: Vec<TrackInQueue> = queue_ref.get_queue().await?.into_iter().collect();
+    let mut tracks = queue_tracks(&player).await?;
     let idx = (position as usize).saturating_sub(1);
 
     if idx >= tracks.len() {
@@ -207,8 +196,7 @@ pub async fn queue_remove(
     }
 
     let removed = tracks.remove(idx);
-    let _ = queue_ref.clear();
-    queue_ref.append(tracks.into())?;
+    replace_queue(&player, tracks)?;
 
     ctx.say(format!(
         "🗑️ Removed **{}** from position **{position}**.",
@@ -277,8 +265,7 @@ pub async fn queue_move(
         to
     );
 
-    let queue_ref = player.get_queue();
-    let mut tracks: Vec<TrackInQueue> = queue_ref.get_queue().await?.into_iter().collect();
+    let mut tracks = queue_tracks(&player).await?;
     let len = tracks.len();
 
     let from_idx = (from as usize).saturating_sub(1);
@@ -320,8 +307,7 @@ pub async fn queue_move(
     let title = track.track.info.title.clone();
     tracks.insert(to_idx, track);
 
-    let _ = queue_ref.clear();
-    queue_ref.append(tracks.into())?;
+    replace_queue(&player, tracks)?;
 
     ctx.say(format!(
         "↕️ Moved **{title}** from position **{from}** to **{to}**."

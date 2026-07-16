@@ -1,18 +1,18 @@
-use super::super::controls::get_loop_mode;
 use super::super::helpers::{
-    format_ms, lavalink_guard, player_guard, progress_bar, shuffle_vec, LoopMode, PlayerData,
+    format_ms, get_loop_mode, lavalink_guard, mutate_queue, next_interaction, player_guard,
+    progress_bar, shuffle_vec, LoopMode, PlayerData,
 };
 use crate::bot::{check_channel, Context, Error};
-use lavalink_rs::player_context::TrackInQueue;
 use poise::serenity_prelude as serenity;
 
 // ── Embed / button builders ────────────────────────────────────────────────
 
-#[allow(clippy::too_many_arguments)]
-fn build_now_playing_embed(
-    title: &str,
-    author: &str,
-    uri: Option<&str>,
+/// Everything the now-playing panel needs to render one frame. Grouping these
+/// into a struct keeps `build_now_playing_embed` to a single argument.
+struct NowPlaying<'a> {
+    title: &'a str,
+    author: &'a str,
+    uri: Option<&'a str>,
     position_ms: u64,
     length_ms: u64,
     is_stream: bool,
@@ -20,34 +20,44 @@ fn build_now_playing_embed(
     loop_mode: LoopMode,
     queue_len: usize,
     volume: u16,
-) -> serenity::CreateEmbed {
-    let status = if paused { "⏸ Paused" } else { "▶ Playing" };
+}
 
-    let duration_line = if is_stream {
+fn build_now_playing_embed(np: &NowPlaying) -> serenity::CreateEmbed {
+    let status = if np.paused {
+        "⏸ Paused"
+    } else {
+        "▶ Playing"
+    };
+
+    let duration_line = if np.is_stream {
         "🔴 Live stream".to_string()
     } else {
         format!(
             "`{}` {} `{}`",
-            format_ms(position_ms),
-            progress_bar(position_ms, length_ms),
-            format_ms(length_ms)
+            format_ms(np.position_ms),
+            progress_bar(np.position_ms, np.length_ms),
+            format_ms(np.length_ms)
         )
     };
 
     let mut embed = serenity::CreateEmbed::new()
-        .title(format!("{status}  •  {title}"))
+        .title(format!("{status}  •  {}", np.title))
         .description(duration_line)
-        .field("Artist", author, true)
-        .field("Loop", loop_mode.label(), true)
-        .field("Volume", format!("{}%", volume / 10), true)
-        .field("Up next", format!("{queue_len} track(s) in queue"), false)
-        .color(if paused {
+        .field("Artist", np.author, true)
+        .field("Loop", np.loop_mode.label(), true)
+        .field("Volume", format!("{}%", np.volume / 10), true)
+        .field(
+            "Up next",
+            format!("{} track(s) in queue", np.queue_len),
+            false,
+        )
+        .color(if np.paused {
             serenity::Color::GOLD
         } else {
             serenity::Color::DARK_GREEN
         });
 
-    if let Some(url) = uri {
+    if let Some(url) = np.uri {
         embed = embed.url(url);
     }
     embed
@@ -142,18 +152,18 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
     let loop_mode = get_loop_mode(&player);
     let queue_len = player.get_queue().get_queue().await?.len();
 
-    let embed = build_now_playing_embed(
-        &info.title,
-        &info.author,
-        info.uri.as_deref(),
-        pd.state.position,
-        info.length,
-        info.is_stream,
-        pd.paused,
+    let embed = build_now_playing_embed(&NowPlaying {
+        title: &info.title,
+        author: &info.author,
+        uri: info.uri.as_deref(),
+        position_ms: pd.state.position,
+        length_ms: info.length,
+        is_stream: info.is_stream,
+        paused: pd.paused,
         loop_mode,
         queue_len,
-        pd.volume,
-    );
+        volume: pd.volume,
+    });
     let row = build_controls(pd.paused, loop_mode);
 
     let reply = ctx
@@ -171,20 +181,7 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
 
-    loop {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-
-        let Some(interaction) = serenity::collector::ComponentInteractionCollector::new(&shard)
-            .message_id(msg_id)
-            .timeout(remaining)
-            .await
-        else {
-            break;
-        };
-
+    while let Some(interaction) = next_interaction(&shard, msg_id, deadline).await {
         let custom_id = interaction.data.custom_id.clone();
         tracing::debug!("now-playing panel button pressed: {:?}", custom_id);
 
@@ -238,15 +235,12 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
                 }
             }
             "np_shuffle" => {
-                let queue_ref = player.get_queue();
-                if let Ok(deque) = queue_ref.get_queue().await {
-                    let mut tracks: Vec<TrackInQueue> = deque.into_iter().collect();
+                let _ = mutate_queue(&player, |tracks| {
                     if !tracks.is_empty() {
-                        shuffle_vec(&mut tracks);
-                        let _ = queue_ref.clear();
-                        let _ = queue_ref.append(tracks.into());
+                        shuffle_vec(tracks);
                     }
-                }
+                })
+                .await;
             }
             _ => {
                 interaction
@@ -270,18 +264,18 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
             .unwrap_or(0);
 
         let new_embed = if let Some(ref t) = fresh_pd.track {
-            build_now_playing_embed(
-                &t.info.title,
-                &t.info.author,
-                t.info.uri.as_deref(),
-                fresh_pd.state.position,
-                t.info.length,
-                t.info.is_stream,
-                fresh_pd.paused,
-                fresh_loop,
-                fresh_queue_len,
-                fresh_pd.volume,
-            )
+            build_now_playing_embed(&NowPlaying {
+                title: &t.info.title,
+                author: &t.info.author,
+                uri: t.info.uri.as_deref(),
+                position_ms: fresh_pd.state.position,
+                length_ms: t.info.length,
+                is_stream: t.info.is_stream,
+                paused: fresh_pd.paused,
+                loop_mode: fresh_loop,
+                queue_len: fresh_queue_len,
+                volume: fresh_pd.volume,
+            })
         } else {
             serenity::CreateEmbed::new()
                 .title("Queue finished")
