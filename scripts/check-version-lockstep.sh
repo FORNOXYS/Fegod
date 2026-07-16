@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Fail if the Cargo workspace version and frontend/package.json version disagree.
+# Fail if the Cargo workspace version, frontend/package.json version, and
+# frontend/openapi.json info.version disagree.
 #
-# The backend (Cargo.toml [workspace.package].version) and the frontend
-# (frontend/package.json .version) are bumped in lockstep on every release
-# (see CONTRIBUTING.md). This guard stops the two from silently drifting apart.
+# The backend (Cargo.toml [workspace.package].version), the frontend
+# (frontend/package.json .version), and the committed OpenAPI spec
+# (frontend/openapi.json .info.version — generated from CARGO_PKG_VERSION) are
+# bumped in lockstep on every release (see CONTRIBUTING.md). This guard stops
+# them from silently drifting apart.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +29,14 @@ pkg_version="$(
     | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/'
 )"
 
+# info.version from frontend/openapi.json — the first string-valued "version"
+# key in the file (the only other "version" key, in HealthResponse, maps to an
+# object and can't match the quoted-value pattern).
+openapi_version="$(
+  grep -m1 -E '"version"[[:space:]]*:[[:space:]]*"' "$repo_root/frontend/openapi.json" \
+    | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/'
+)"
+
 if [[ -z "$cargo_version" ]]; then
   echo "error: could not read version from [workspace.package] in Cargo.toml" >&2
   exit 1
@@ -34,12 +45,17 @@ if [[ -z "$pkg_version" ]]; then
   echo "error: could not read version from frontend/package.json" >&2
   exit 1
 fi
+if [[ -z "$openapi_version" ]]; then
+  echo "error: could not read info.version from frontend/openapi.json" >&2
+  exit 1
+fi
 
-if [[ "$cargo_version" != "$pkg_version" ]]; then
+if [[ "$cargo_version" != "$pkg_version" || "$cargo_version" != "$openapi_version" ]]; then
   echo "error: version mismatch" >&2
   echo "  Cargo.toml   [workspace.package].version = $cargo_version" >&2
   echo "  package.json .version                    = $pkg_version" >&2
-  echo "Bump both in lockstep. See CONTRIBUTING.md (release process)." >&2
+  echo "  openapi.json .info.version               = $openapi_version" >&2
+  echo "Bump all three in lockstep. See CONTRIBUTING.md (release process)." >&2
   exit 1
 fi
 

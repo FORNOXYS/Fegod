@@ -92,7 +92,7 @@ main ─────────────────────────
 ### Release Process
 
 1. All changes land in `main` via PRs.
-2. When ready to release, bump the version in `Cargo.toml` **and** `frontend/package.json` (they are kept in lockstep). Use `./scripts/bump-version.sh`, which edits both files, refreshes `Cargo.lock`, and verifies lockstep in one shot:
+2. When ready to release, bump the version in `Cargo.toml`, `frontend/package.json` **and** `frontend/openapi.json` (they are kept in lockstep). Use `./scripts/bump-version.sh`, which edits all three files, refreshes `Cargo.lock`, and verifies lockstep in one shot:
    ```bash
    ./scripts/bump-version.sh minor --tag --push   # bump, commit, tag vX.Y.Z, push branch + tag
    ```
@@ -101,7 +101,8 @@ main ─────────────────────────
    # Edit Cargo.toml:            [workspace.package] version = "X.Y.Z"
    # Edit frontend/package.json: "version": "X.Y.Z"
    cargo check  # updates Cargo.lock
-   git add Cargo.toml Cargo.lock frontend/package.json
+   cargo run -p fegod-http --example openapi > frontend/openapi.json  # spec picks up the new version
+   git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json
    git commit -m "chore: bump version to X.Y.Z"
    git tag vX.Y.Z
    git push origin main --tags
@@ -118,7 +119,7 @@ This project follows [Semantic Versioning](https://semver.org/):
 | **MINOR** (`0.Y.0`) | New backward-compatible feature |
 | **PATCH** (`0.0.Z`) | Bug fix, docs, dependency bump  |
 
-The workspace version in `Cargo.toml` (`[workspace.package] version`) is the runtime source of truth: the backend serves it from `/api/health` (via `CARGO_PKG_VERSION`), and the home page displays that live value. `frontend/package.json` is private (never published to npm) but its version is bumped in lockstep with `Cargo.toml` in the same release commit — if you bump one, bump the other.
+The workspace version in `Cargo.toml` (`[workspace.package] version`) is the runtime source of truth: the backend serves it from `/api/health` (via `CARGO_PKG_VERSION`), and the home page displays that live value. `frontend/package.json` is private (never published to npm) and `frontend/openapi.json`'s `info.version` is generated from `CARGO_PKG_VERSION`, but both are bumped in lockstep with `Cargo.toml` in the same release commit — if you bump one, bump the others.
 
 ---
 
