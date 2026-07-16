@@ -47,7 +47,7 @@ pub struct Data {
     pub(crate) anthropic_model: String,
 }
 
-pub type Error = Box<dyn std::error::Error + Send + Sync>;
+pub type Error = anyhow::Error;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
 /// Rejects the command if not in the configured channel.

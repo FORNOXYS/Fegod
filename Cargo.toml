@@ -13,6 +13,7 @@ axum = {workspace = true}
 fegod-core = {workspace = true}
 fegod-discord = {workspace = true}
 fegod-http = {workspace = true}
+parking_lot = {workspace = true}
 reqwest = {workspace = true}
 tokio = {workspace = true}
 tower-http = {workspace = true}
@@ -42,6 +43,7 @@ fegod-http = {path = "crates/fegod-http"}
 hmac = "0.12"
 jsonwebtoken = "10"
 lavalink-rs = {version = "0.15", features = ["serenity", "songbird"]}
+parking_lot = "0.12"
 poise = "0.6"
 reqwest = {version = "0.12", features = ["json", "native-tls"]}
 serde = {version = "1", features = ["derive"]}

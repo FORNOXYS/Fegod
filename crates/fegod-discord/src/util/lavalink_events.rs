@@ -87,7 +87,7 @@ pub async fn track_end(client: LavalinkClient, _session_id: String, event: &even
                         }
                     });
 
-                    let mut idle_task = data.idle_task.lock().unwrap();
+                    let mut idle_task = data.idle_task.lock();
                     if let Some(old) = idle_task.take() {
                         old.abort();
                     }

@@ -8,6 +8,7 @@ fegod-core = {workspace = true}
 anyhow = {workspace = true}
 jsonwebtoken = {workspace = true}
 lavalink-rs = {workspace = true}
+parking_lot = {workspace = true}
 poise = {workspace = true}
 reqwest = {workspace = true}
 serde = {workspace = true}

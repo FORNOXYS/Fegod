@@ -1,10 +1,11 @@
 use fegod_core::{env, logging};
 use fegod_discord::BotConfig;
 use fegod_http::{AppState as HttpState, HttpConfig};
+use parking_lot::Mutex;
 use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
@@ -43,9 +44,22 @@ async fn main() {
     tracing::info!("HTTP server listening on http://{}", addr);
     tracing::info!("ReDoc UI available at http://{}/api/docs", addr);
 
+    // Bind up front so a failure (usually the port already being in use) prints
+    // a readable message instead of a panic backtrace from inside the task.
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::error!(
+                "Failed to bind HTTP server to {addr}: {e} (is port {port} already in use?)"
+            );
+            return;
+        }
+    };
+
     let http_task = tokio::spawn(async move {
-        let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-        axum::serve(listener, app).await.unwrap();
+        if let Err(e) = axum::serve(listener, app).await {
+            tracing::error!("HTTP server error: {e}");
+        }
     });
 
     let bot_task = tokio::spawn(async move {

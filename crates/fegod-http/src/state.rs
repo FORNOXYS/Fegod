@@ -1,7 +1,8 @@
 use lavalink_rs::prelude::LavalinkClient;
+use parking_lot::Mutex;
 use reqwest::Client;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 #[derive(Clone)]

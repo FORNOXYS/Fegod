@@ -39,7 +39,7 @@ pub(super) async fn handle_github_webhook(
     tracing::debug!("POST /webhook/github ({} bytes)", body.len());
     // Deduplicate by X-GitHub-Delivery ID (guards against double-registered webhooks).
     {
-        let mut seen = state.seen_deliveries.lock().unwrap();
+        let mut seen = state.seen_deliveries.lock();
         let now = Instant::now();
         // Evict expired entries lazily — always, so eviction never depends on
         // whether this particular request carried the delivery header.

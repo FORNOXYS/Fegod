@@ -9,7 +9,10 @@ pub async fn play(
     #[description = "Song name or YouTube URL"] query: String,
 ) -> Result<(), Error> {
     let lava_client = lavalink_guard!(ctx);
-    let guild_id = ctx.guild_id().unwrap();
+    // Safe: the command is `guild_only`, so poise guarantees a guild context.
+    let guild_id = ctx
+        .guild_id()
+        .expect("guild_only command guarantees a guild context");
     tracing::debug!(
         "Received /music play command from user {} in guild {:?} with query {:?}",
         ctx.author().name,
@@ -20,7 +23,7 @@ pub async fn play(
     let in_channel = {
         use std::ops::Deref;
         ctx.guild()
-            .ok_or("Not in a guild")?
+            .ok_or_else(|| anyhow::anyhow!("Not in a guild"))?
             .deref()
             .clone()
             .voice_states
@@ -62,7 +65,10 @@ pub async fn play(
     let tracks: Vec<TrackInQueue> = match loaded.data {
         Some(TrackLoadData::Track(t)) => vec![t.into()],
         Some(TrackLoadData::Search(results)) => {
-            let first = results.into_iter().next().ok_or("No results found")?;
+            let first = results
+                .into_iter()
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("No results found"))?;
             vec![first.into()]
         }
         Some(TrackLoadData::Playlist(pl)) => {
