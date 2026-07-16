@@ -18,7 +18,7 @@ pub async fn stop(ctx: Context<'_>) -> Result<(), Error> {
 
     let manager = songbird::get(ctx.serenity_context())
         .await
-        .ok_or("Songbird not initialized")?;
+        .ok_or_else(|| anyhow::anyhow!("Songbird not initialized"))?;
 
     lava_client.delete_player(guild_id).await?;
 

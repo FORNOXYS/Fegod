@@ -1,8 +1,9 @@
 use crate::bot::{Context, Error};
 use lavalink_rs::player_context::{PlayerContext, TrackInQueue};
+use parking_lot::Mutex;
 use poise::serenity_prelude as serenity;
 use std::ops::Deref;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tokio::task::JoinHandle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -56,7 +57,7 @@ impl PlayerData {
     }
 
     pub fn cancel_idle_task(&self) {
-        if let Some(handle) = self.idle_task.lock().unwrap().take() {
+        if let Some(handle) = self.idle_task.lock().take() {
             handle.abort();
         }
     }
@@ -69,7 +70,7 @@ pub fn get_loop_mode(player: &PlayerContext) -> LoopMode {
     player
         .data::<PlayerData>()
         .ok()
-        .map(|d| *d.loop_mode.lock().unwrap())
+        .map(|d| *d.loop_mode.lock())
         .unwrap_or(LoopMode::Off)
 }
 
@@ -151,14 +152,18 @@ pub async fn join_voice(ctx: &Context<'_>, guild_id: serenity::GuildId) -> Resul
         .data()
         .lavalink
         .as_ref()
-        .ok_or("Lavalink not configured")?;
+        .ok_or_else(|| anyhow::anyhow!("Lavalink not configured"))?;
 
     if lava_client.get_player_context(guild_id).is_some() {
         return Ok(true);
     }
 
     let channel_id = {
-        let guild = ctx.guild().ok_or("Not in a guild")?.deref().clone();
+        let guild = ctx
+            .guild()
+            .ok_or_else(|| anyhow::anyhow!("Not in a guild"))?
+            .deref()
+            .clone();
         guild
             .voice_states
             .get(&ctx.author().id)
@@ -177,7 +182,7 @@ pub async fn join_voice(ctx: &Context<'_>, guild_id: serenity::GuildId) -> Resul
 
     let manager = songbird::get(ctx.serenity_context())
         .await
-        .ok_or("Songbird not initialized")?;
+        .ok_or_else(|| anyhow::anyhow!("Songbird not initialized"))?;
 
     match manager.join_gateway(guild_id, channel_id).await {
         Ok((connection_info, _)) => {
@@ -190,7 +195,7 @@ pub async fn join_voice(ctx: &Context<'_>, guild_id: serenity::GuildId) -> Resul
                 .await?;
             Ok(true)
         }
-        Err(e) => Err(format!("Failed to join voice channel: {e}").into()),
+        Err(e) => Err(anyhow::anyhow!("Failed to join voice channel: {e}")),
     }
 }
 
@@ -212,9 +217,14 @@ macro_rules! lavalink_guard {
 
 /// Returns early with an ephemeral error if there is no active player for this guild.
 /// Expands to `(guild_id, player_context)`.
+///
+/// Every command using this macro is `guild_only`, so `guild_id()` is always
+/// `Some` — poise rejects the invocation outside a guild before the body runs.
 macro_rules! player_guard {
     ($ctx:expr, $lava:expr) => {{
-        let gid = $ctx.guild_id().unwrap();
+        let gid = $ctx
+            .guild_id()
+            .expect("guild_only command guarantees a guild context");
         let Some(player) = $lava.get_player_context(gid) else {
             $ctx.send(
                 poise::CreateReply::default()

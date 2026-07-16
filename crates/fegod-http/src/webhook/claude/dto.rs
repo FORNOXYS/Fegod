@@ -1,7 +1,16 @@
+//! Deserialization types for the Atlassian Statuspage webhook payload.
+//!
+//! These structs intentionally mirror the full incoming JSON shape so it is
+//! documented in the `/webhook/claude` OpenAPI schema (`ToSchema`). The handler
+//! only reads a subset of the fields; the rest are deserialized purely to
+//! document the payload, hence the `#[allow(dead_code)]` on the structs that
+//! carry unread fields. Removing a field is safe (serde ignores unknown keys),
+//! but keep it in sync with the payload if you do.
+
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct WebhookPayload {
     pub meta: Option<Meta>,
@@ -11,14 +20,14 @@ pub struct WebhookPayload {
     pub component_update: Option<ComponentUpdate>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct Meta {
     pub unsubscribe: Option<String>,
     pub documentation: Option<String>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct Page {
     pub id: String,
@@ -26,7 +35,7 @@ pub struct Page {
     pub status_description: Option<String>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct Incident {
     pub id: String,
@@ -43,7 +52,7 @@ pub struct Incident {
     pub incident_updates: Option<Vec<IncidentUpdate>>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct IncidentUpdate {
     pub id: String,
@@ -52,7 +61,7 @@ pub struct IncidentUpdate {
     pub created_at: Option<String>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // fields document the payload shape; only some are read
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct Component {
     pub id: String,
@@ -61,6 +70,8 @@ pub struct Component {
     pub status: String,
 }
 
+/// Same Statuspage payload family as the structs above; both fields are read by
+/// the handler, so no `#[allow(dead_code)]` is needed here.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ComponentUpdate {
     pub old_status: Option<String>,

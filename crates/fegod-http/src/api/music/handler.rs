@@ -206,7 +206,7 @@ pub(super) async fn cycle_loop(
         .data::<PlayerData>()
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let mut mode = data.loop_mode.lock().unwrap();
+    let mut mode = data.loop_mode.lock();
     *mode = mode.cycle();
 
     Ok(Json(ActionResponse { ok: true }))

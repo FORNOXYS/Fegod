@@ -120,7 +120,7 @@ pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
     };
 
     let new_mode = {
-        let mut mode = data.loop_mode.lock().unwrap();
+        let mut mode = data.loop_mode.lock();
         *mode = mode.cycle();
         *mode
     };

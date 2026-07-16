@@ -230,7 +230,7 @@ pub async fn now(ctx: Context<'_>) -> Result<(), Error> {
             }
             "np_loop" => {
                 if let Ok(data) = player.data::<PlayerData>() {
-                    let mut mode = data.loop_mode.lock().unwrap();
+                    let mut mode = data.loop_mode.lock();
                     *mode = mode.cycle();
                 }
             }

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The slow, whole-workspace clippy gate runs here — once per push — instead of
+# on every commit. CI also gates clippy on every PR; this is the local
+# fast-feedback copy that keeps `git commit` snappy (see .githooks/pre-commit).
+echo ">>> cargo clippy (pre-push)"
+cargo clippy --workspace --all-targets -- -D warnings
+
+echo ">>> pre-push checks passed"
