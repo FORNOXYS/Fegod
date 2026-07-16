@@ -1,13 +1,12 @@
 use axum::{body::Bytes, extract::State, http::HeaderMap, http::StatusCode};
 use chrono::Utc;
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
 use std::time::{Duration, Instant};
 
 use super::dto::{
-    CreatePayload, DeletePayload, ForkPayload, IssuePayload, PrPayload, PullRequestReviewPayload,
-    PushPayload, ReleasePayload, WatchPayload,
+    CreatePayload, DeletePayload, ForkPayload, GitHubRepository, IssuePayload, PrPayload,
+    PullRequestReviewPayload, PushPayload, ReleasePayload, WatchPayload,
 };
+use super::signature::verify_signature;
 use fegod_discord::discord::{Embed, EmbedField, EmbedFooter, WebhookMessage};
 
 use crate::AppState;
@@ -75,74 +74,35 @@ pub(super) async fn handle_github_webhook(
 
     let now = Utc::now().to_rfc3339();
 
+    // Parse the body into the event's payload type and hand it to its builder,
+    // short-circuiting with 400 on a malformed payload. Each arm differs only in
+    // payload type and builder, so a local macro keeps the dispatch one line each.
+    macro_rules! build {
+        ($ty:ty, $builder:path) => {
+            match serde_json::from_slice::<$ty>(&body) {
+                Ok(p) => $builder(&p, &now),
+                Err(e) => {
+                    tracing::error!("Failed to parse {} payload: {}", event_type, e);
+                    return StatusCode::BAD_REQUEST;
+                }
+            }
+        };
+    }
+
     let message = match event_type {
         "ping" => {
             tracing::info!("GitHub webhook ping received");
             return StatusCode::OK;
         }
-        "pull_request" => match serde_json::from_slice::<PrPayload>(&body) {
-            Ok(p) => build_pr_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse pull_request payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "issues" => match serde_json::from_slice::<IssuePayload>(&body) {
-            Ok(p) => build_issue_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse issues payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "push" => match serde_json::from_slice::<PushPayload>(&body) {
-            Ok(p) => build_push_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse push payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "release" => match serde_json::from_slice::<ReleasePayload>(&body) {
-            Ok(p) => build_release_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse release payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "watch" => match serde_json::from_slice::<WatchPayload>(&body) {
-            Ok(p) => build_watch_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse watch payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "fork" => match serde_json::from_slice::<ForkPayload>(&body) {
-            Ok(p) => build_fork_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse fork payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "create" => match serde_json::from_slice::<CreatePayload>(&body) {
-            Ok(p) => build_create_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse create payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "delete" => match serde_json::from_slice::<DeletePayload>(&body) {
-            Ok(p) => build_delete_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse delete payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
-        "pull_request_review" => match serde_json::from_slice::<PullRequestReviewPayload>(&body) {
-            Ok(p) => build_pr_review_message(&p, &now),
-            Err(e) => {
-                tracing::error!("Failed to parse pull_request_review payload: {}", e);
-                return StatusCode::BAD_REQUEST;
-            }
-        },
+        "pull_request" => build!(PrPayload, build_pr_message),
+        "issues" => build!(IssuePayload, build_issue_message),
+        "push" => build!(PushPayload, build_push_message),
+        "release" => build!(ReleasePayload, build_release_message),
+        "watch" => build!(WatchPayload, build_watch_message),
+        "fork" => build!(ForkPayload, build_fork_message),
+        "create" => build!(CreatePayload, build_create_message),
+        "delete" => build!(DeletePayload, build_delete_message),
+        "pull_request_review" => build!(PullRequestReviewPayload, build_pr_review_message),
         other => {
             tracing::debug!("Ignoring GitHub event type: {}", other);
             return StatusCode::OK;
@@ -166,6 +126,56 @@ pub(super) async fn handle_github_webhook(
     StatusCode::OK
 }
 
+// ── Embed construction helpers ──────────────────────────────────────────────
+
+/// Wrap a single embed in the standard GitHub `WebhookMessage` envelope
+/// (username, avatar, footer, timestamp) so builders only supply what differs.
+fn github_message(
+    title: String,
+    description: String,
+    color: u32,
+    url: Option<String>,
+    fields: Vec<EmbedField>,
+    now: &str,
+) -> WebhookMessage {
+    WebhookMessage {
+        embeds: vec![Embed {
+            title,
+            description,
+            color,
+            url,
+            fields,
+            footer: github_footer(),
+            timestamp: now.to_string(),
+        }],
+        username: "GitHub".to_string(),
+        avatar_url: GITHUB_AVATAR_URL.to_string(),
+    }
+}
+
+/// An inline `[text](url)` markdown-link field.
+fn link_field(name: &str, text: &str, url: &str) -> EmbedField {
+    EmbedField {
+        name: name.to_string(),
+        value: format!("[{}]({})", text, url),
+        inline: true,
+    }
+}
+
+/// An inline plain-value field.
+fn text_field(name: &str, value: String) -> EmbedField {
+    EmbedField {
+        name: name.to_string(),
+        value,
+        inline: true,
+    }
+}
+
+/// The `Repository` link field shared by most events.
+fn repo_field(repo: &GitHubRepository) -> EmbedField {
+    link_field("Repository", &repo.full_name, &repo.html_url)
+}
+
 fn build_pr_message(payload: &PrPayload, now: &str) -> Option<WebhookMessage> {
     let pr = &payload.pull_request;
     let repo = &payload.repository;
@@ -185,35 +195,21 @@ fn build_pr_message(payload: &PrPayload, now: &str) -> Option<WebhookMessage> {
         300,
     );
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} #{}: {}", emoji, label, pr.number, pr.title),
-            description,
-            color,
-            url: Some(pr.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Author".to_string(),
-                    value: format!("[{}]({})", pr.user.login, pr.user.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Branch".to_string(),
-                    value: format!("`{}` → `{}`", pr.head.ref_name, pr.base.ref_name),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} #{}: {}", emoji, label, pr.number, pr.title),
+        description,
+        color,
+        Some(pr.html_url.clone()),
+        vec![
+            repo_field(repo),
+            link_field("Author", &pr.user.login, &pr.user.html_url),
+            text_field(
+                "Branch",
+                format!("`{}` → `{}`", pr.head.ref_name, pr.base.ref_name),
+            ),
+        ],
+        now,
+    ))
 }
 
 fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessage> {
@@ -251,35 +247,18 @@ fn build_issue_message(payload: &IssuePayload, now: &str) -> Option<WebhookMessa
             .join(" ")
     };
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} #{}: {}", emoji, label, issue.number, issue.title),
-            description,
-            color,
-            url: Some(issue.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Author".to_string(),
-                    value: format!("[{}]({})", issue.user.login, issue.user.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Labels".to_string(),
-                    value: labels_text,
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} #{}: {}", emoji, label, issue.number, issue.title),
+        description,
+        color,
+        Some(issue.html_url.clone()),
+        vec![
+            repo_field(repo),
+            link_field("Author", &issue.user.login, &issue.user.html_url),
+            text_field("Labels", labels_text),
+        ],
+        now,
+    ))
 }
 
 fn build_push_message(payload: &PushPayload, now: &str) -> Option<WebhookMessage> {
@@ -319,44 +298,24 @@ fn build_push_message(payload: &PushPayload, now: &str) -> Option<WebhookMessage
         preview_lines
     };
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!(
-                "📦 {} pushed {} commit{} to `{}`",
-                payload.pusher.name,
-                commit_count,
-                if commit_count == 1 { "" } else { "s" },
-                branch
-            ),
-            description,
-            color: 0x0075DB_u32,
-            url: Some(payload.compare.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!(
-                        "[{}]({})",
-                        payload.repository.full_name, payload.repository.html_url
-                    ),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Branch".to_string(),
-                    value: format!("`{}`", branch),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Commits".to_string(),
-                    value: commit_count.to_string(),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!(
+            "📦 {} pushed {} commit{} to `{}`",
+            payload.pusher.name,
+            commit_count,
+            if commit_count == 1 { "" } else { "s" },
+            branch
+        ),
+        description,
+        0x0075DB_u32,
+        Some(payload.compare.clone()),
+        vec![
+            repo_field(&payload.repository),
+            text_field("Branch", format!("`{}`", branch)),
+            text_field("Commits", commit_count.to_string()),
+        ],
+        now,
+    ))
 }
 
 fn build_release_message(payload: &ReleasePayload, now: &str) -> Option<WebhookMessage> {
@@ -381,35 +340,18 @@ fn build_release_message(payload: &ReleasePayload, now: &str) -> Option<WebhookM
 
     let display_name = release.name.as_deref().unwrap_or(&release.tag_name);
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} — {}", emoji, label, display_name),
-            description,
-            color,
-            url: Some(release.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Tag".to_string(),
-                    value: format!("`{}`", release.tag_name),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Author".to_string(),
-                    value: format!("[{}]({})", release.author.login, release.author.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} — {}", emoji, label, display_name),
+        description,
+        color,
+        Some(release.html_url.clone()),
+        vec![
+            repo_field(repo),
+            text_field("Tag", format!("`{}`", release.tag_name)),
+            link_field("Author", &release.author.login, &release.author.html_url),
+        ],
+        now,
+    ))
 }
 
 fn build_watch_message(payload: &WatchPayload, now: &str) -> Option<WebhookMessage> {
@@ -419,30 +361,17 @@ fn build_watch_message(payload: &WatchPayload, now: &str) -> Option<WebhookMessa
     let repo = &payload.repository;
     let sender = &payload.sender;
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("⭐ {} starred {}", sender.login, repo.full_name),
-            description: String::new(),
-            color: 0xF1C40F_u32,
-            url: Some(repo.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "User".to_string(),
-                    value: format!("[{}]({})", sender.login, sender.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("⭐ {} starred {}", sender.login, repo.full_name),
+        String::new(),
+        0xF1C40F_u32,
+        Some(repo.html_url.clone()),
+        vec![
+            repo_field(repo),
+            link_field("User", &sender.login, &sender.html_url),
+        ],
+        now,
+    ))
 }
 
 fn build_fork_message(payload: &ForkPayload, now: &str) -> Option<WebhookMessage> {
@@ -450,35 +379,18 @@ fn build_fork_message(payload: &ForkPayload, now: &str) -> Option<WebhookMessage
     let sender = &payload.sender;
     let forkee = &payload.forkee;
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("🍴 {} forked {}", sender.login, repo.full_name),
-            description: String::new(),
-            color: 0x9B59B6_u32,
-            url: Some(forkee.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Original".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Fork".to_string(),
-                    value: format!("[{}]({})", forkee.full_name, forkee.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "User".to_string(),
-                    value: format!("[{}]({})", sender.login, sender.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("🍴 {} forked {}", sender.login, repo.full_name),
+        String::new(),
+        0x9B59B6_u32,
+        Some(forkee.html_url.clone()),
+        vec![
+            link_field("Original", &repo.full_name, &repo.html_url),
+            link_field("Fork", &forkee.full_name, &forkee.html_url),
+            link_field("User", &sender.login, &sender.html_url),
+        ],
+        now,
+    ))
 }
 
 fn build_create_message(payload: &CreatePayload, now: &str) -> Option<WebhookMessage> {
@@ -488,33 +400,21 @@ fn build_create_message(payload: &CreatePayload, now: &str) -> Option<WebhookMes
         _ => return None,
     };
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} — `{}`", emoji, label, payload.ref_name),
-            description: String::new(),
-            color: 0x2ECC71_u32,
-            url: None,
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!(
-                        "[{}]({})",
-                        payload.repository.full_name, payload.repository.html_url
-                    ),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Created by".to_string(),
-                    value: format!("[{}]({})", payload.sender.login, payload.sender.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} — `{}`", emoji, label, payload.ref_name),
+        String::new(),
+        0x2ECC71_u32,
+        None,
+        vec![
+            repo_field(&payload.repository),
+            link_field(
+                "Created by",
+                &payload.sender.login,
+                &payload.sender.html_url,
+            ),
+        ],
+        now,
+    ))
 }
 
 fn build_delete_message(payload: &DeletePayload, now: &str) -> Option<WebhookMessage> {
@@ -524,33 +424,21 @@ fn build_delete_message(payload: &DeletePayload, now: &str) -> Option<WebhookMes
         _ => return None,
     };
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} — `{}`", emoji, label, payload.ref_name),
-            description: String::new(),
-            color: 0xE74C3C_u32,
-            url: None,
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!(
-                        "[{}]({})",
-                        payload.repository.full_name, payload.repository.html_url
-                    ),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Deleted by".to_string(),
-                    value: format!("[{}]({})", payload.sender.login, payload.sender.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} — `{}`", emoji, label, payload.ref_name),
+        String::new(),
+        0xE74C3C_u32,
+        None,
+        vec![
+            repo_field(&payload.repository),
+            link_field(
+                "Deleted by",
+                &payload.sender.login,
+                &payload.sender.html_url,
+            ),
+        ],
+        now,
+    ))
 }
 
 fn build_pr_review_message(
@@ -577,35 +465,18 @@ fn build_pr_review_message(
         .map(|b| truncate(b, 200))
         .unwrap_or_default();
 
-    Some(WebhookMessage {
-        embeds: vec![Embed {
-            title: format!("{} {} — #{}: {}", emoji, label, pr.number, pr.title),
-            description,
-            color,
-            url: Some(pr.html_url.clone()),
-            fields: vec![
-                EmbedField {
-                    name: "Repository".to_string(),
-                    value: format!("[{}]({})", repo.full_name, repo.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "Reviewer".to_string(),
-                    value: format!("[{}]({})", review.user.login, review.user.html_url),
-                    inline: true,
-                },
-                EmbedField {
-                    name: "View Review".to_string(),
-                    value: format!("[Open review]({})", review.html_url),
-                    inline: true,
-                },
-            ],
-            footer: github_footer(),
-            timestamp: now.to_string(),
-        }],
-        username: "GitHub".to_string(),
-        avatar_url: GITHUB_AVATAR_URL.to_string(),
-    })
+    Some(github_message(
+        format!("{} {} — #{}: {}", emoji, label, pr.number, pr.title),
+        description,
+        color,
+        Some(pr.html_url.clone()),
+        vec![
+            repo_field(repo),
+            link_field("Reviewer", &review.user.login, &review.user.html_url),
+            text_field("View Review", format!("[Open review]({})", review.html_url)),
+        ],
+        now,
+    ))
 }
 
 fn github_footer() -> EmbedFooter {
@@ -623,115 +494,10 @@ fn truncate(s: &str, max_chars: usize) -> String {
     }
 }
 
-fn verify_signature(body: &[u8], secret: &str, header: Option<&str>) -> bool {
-    let Some(hex_sig) = header.and_then(|h| h.strip_prefix("sha256=")) else {
-        return false;
-    };
-    let Ok(sig_bytes) = decode_hex(hex_sig) else {
-        return false;
-    };
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key size");
-    mac.update(body);
-    mac.verify_slice(&sig_bytes).is_ok()
-}
-
-fn decode_hex(s: &str) -> Result<Vec<u8>, ()> {
-    if !s.len().is_multiple_of(2) {
-        return Err(());
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| ()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
-    /// Compute the `sha256=<hex>` header GitHub would send for `body`/`secret`.
-    fn sign(body: &[u8], secret: &str) -> String {
-        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-        mac.update(body);
-        let digest = mac.finalize().into_bytes();
-        let hex: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
-        format!("sha256={}", hex)
-    }
-
-    // ── decode_hex ──────────────────────────────────────────────────────────
-
-    #[test]
-    fn decode_hex_valid() {
-        assert_eq!(decode_hex("00ff10"), Ok(vec![0x00, 0xff, 0x10]));
-        assert_eq!(decode_hex(""), Ok(vec![]));
-    }
-
-    #[test]
-    fn decode_hex_odd_length_fails() {
-        assert_eq!(decode_hex("abc"), Err(()));
-    }
-
-    #[test]
-    fn decode_hex_non_hex_fails() {
-        assert_eq!(decode_hex("zz"), Err(()));
-        assert_eq!(decode_hex("0g"), Err(()));
-    }
-
-    // ── verify_signature ────────────────────────────────────────────────────
-
-    #[test]
-    fn verify_signature_accepts_valid() {
-        let body = b"hello world";
-        let secret = "s3cr3t";
-        let header = sign(body, secret);
-        assert!(verify_signature(body, secret, Some(&header)));
-    }
-
-    #[test]
-    fn verify_signature_rejects_wrong_secret() {
-        let body = b"hello world";
-        let header = sign(body, "right-secret");
-        assert!(!verify_signature(body, "wrong-secret", Some(&header)));
-    }
-
-    #[test]
-    fn verify_signature_rejects_tampered_body() {
-        let header = sign(b"original", "s3cr3t");
-        assert!(!verify_signature(b"tampered", "s3cr3t", Some(&header)));
-    }
-
-    #[test]
-    fn verify_signature_rejects_missing_header() {
-        assert!(!verify_signature(b"body", "s3cr3t", None));
-    }
-
-    #[test]
-    fn verify_signature_rejects_missing_prefix() {
-        // Valid hex, but without the required `sha256=` prefix.
-        let mut mac = Hmac::<Sha256>::new_from_slice(b"s3cr3t").unwrap();
-        mac.update(b"body");
-        let hex: String = mac
-            .finalize()
-            .into_bytes()
-            .iter()
-            .map(|b| format!("{:02x}", b))
-            .collect();
-        assert!(!verify_signature(b"body", "s3cr3t", Some(&hex)));
-    }
-
-    #[test]
-    fn verify_signature_rejects_malformed_hex() {
-        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=nothex")));
-        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=abc"))); // odd length
-    }
-
-    #[test]
-    fn verify_signature_rejects_wrong_length_digest() {
-        // Well-formed hex but too short to be a SHA-256 digest.
-        assert!(!verify_signature(b"body", "s3cr3t", Some("sha256=00ff")));
-    }
 
     // ── truncate ────────────────────────────────────────────────────────────
 

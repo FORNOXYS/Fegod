@@ -1,4 +1,5 @@
 use crate::bot::{Context, Error};
+use lavalink_rs::player_context::{PlayerContext, TrackInQueue};
 use poise::serenity_prelude as serenity;
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};
@@ -59,6 +60,63 @@ impl PlayerData {
             handle.abort();
         }
     }
+}
+
+/// The current loop mode for a player, or `Off` if the player data is
+/// unavailable. Canonical home for what used to be copied in the controls
+/// handler, the HTTP music handler, and the Lavalink `track_end` hook.
+pub fn get_loop_mode(player: &PlayerContext) -> LoopMode {
+    player
+        .data::<PlayerData>()
+        .ok()
+        .map(|d| *d.loop_mode.lock().unwrap())
+        .unwrap_or(LoopMode::Off)
+}
+
+/// Snapshot the pending queue (everything after the current track) as a `Vec`.
+pub async fn queue_tracks(player: &PlayerContext) -> Result<Vec<TrackInQueue>, Error> {
+    Ok(player.get_queue().get_queue().await?.into_iter().collect())
+}
+
+/// Replace the pending queue with `tracks` (clear + append). The single home
+/// for the clear-then-append write-back — it logs a failed `clear()` instead
+/// of silently swallowing the error like the five call sites used to.
+pub fn replace_queue(player: &PlayerContext, tracks: Vec<TrackInQueue>) -> Result<(), Error> {
+    let queue_ref = player.get_queue();
+    if let Err(e) = queue_ref.clear() {
+        tracing::warn!("Failed to clear queue before re-append: {e}");
+    }
+    queue_ref.append(tracks.into())?;
+    Ok(())
+}
+
+/// Read the pending queue into a `Vec`, apply `f`, then write it back. Shared
+/// home for the get→collect→mutate→clear→append dance.
+pub async fn mutate_queue<F>(player: &PlayerContext, f: F) -> Result<(), Error>
+where
+    F: FnOnce(&mut Vec<TrackInQueue>),
+{
+    let mut tracks = queue_tracks(player).await?;
+    f(&mut tracks);
+    replace_queue(player, tracks)
+}
+
+/// Await the next component interaction on `msg_id`, or `None` once `deadline`
+/// passes. Encapsulates the deadline/remaining/timeout dance shared by the
+/// `/music now` and `/music queue` interactive panels.
+pub async fn next_interaction(
+    shard: &serenity::ShardMessenger,
+    msg_id: serenity::MessageId,
+    deadline: std::time::Instant,
+) -> Option<serenity::ComponentInteraction> {
+    let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+    if remaining.is_zero() {
+        return None;
+    }
+    serenity::collector::ComponentInteractionCollector::new(shard)
+        .message_id(msg_id)
+        .timeout(remaining)
+        .await
 }
 
 pub fn format_ms(ms: u64) -> String {

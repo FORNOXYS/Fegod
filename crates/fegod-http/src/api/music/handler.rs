@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use fegod_discord::{format_ms, LoopMode, PlayerData};
+use fegod_discord::{format_ms, get_loop_mode, PlayerData};
 use serenity::model::id::GuildId;
 
 use crate::AppState;
@@ -14,14 +14,6 @@ type ApiResult<T> = Result<Json<T>, (StatusCode, Json<ErrorResponse>)>;
 
 fn err(status: StatusCode, msg: impl Into<String>) -> (StatusCode, Json<ErrorResponse>) {
     (status, Json(ErrorResponse { error: msg.into() }))
-}
-
-fn get_loop_mode(player: &lavalink_rs::player_context::PlayerContext) -> LoopMode {
-    player
-        .data::<PlayerData>()
-        .ok()
-        .map(|d| *d.loop_mode.lock().unwrap())
-        .unwrap_or(LoopMode::Off)
 }
 
 /// Get the current now-playing state for a guild.
