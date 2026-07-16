@@ -38,19 +38,22 @@ pub(super) async fn handle_github_webhook(
 ) -> StatusCode {
     tracing::debug!("POST /webhook/github ({} bytes)", body.len());
     // Deduplicate by X-GitHub-Delivery ID (guards against double-registered webhooks).
-    if let Some(delivery_id) = headers
-        .get("x-github-delivery")
-        .and_then(|v| v.to_str().ok())
     {
         let mut seen = state.seen_deliveries.lock().unwrap();
         let now = Instant::now();
-        // Evict expired entries lazily.
+        // Evict expired entries lazily — always, so eviction never depends on
+        // whether this particular request carried the delivery header.
         seen.retain(|_, ts| now.duration_since(*ts) < DELIVERY_TTL);
-        if seen.contains_key(delivery_id) {
-            tracing::warn!("Duplicate GitHub delivery {} — dropping", delivery_id);
-            return StatusCode::OK;
+        if let Some(delivery_id) = headers
+            .get("x-github-delivery")
+            .and_then(|v| v.to_str().ok())
+        {
+            if seen.contains_key(delivery_id) {
+                tracing::warn!("Duplicate GitHub delivery {} — dropping", delivery_id);
+                return StatusCode::OK;
+            }
+            seen.insert(delivery_id.to_string(), now);
         }
-        seen.insert(delivery_id.to_string(), now);
     }
 
     if let Some(secret) = &state.github_webhook_secret {

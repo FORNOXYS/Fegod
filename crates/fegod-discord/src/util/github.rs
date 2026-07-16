@@ -17,6 +17,15 @@ struct AccessTokenResponse {
     token: String,
 }
 
+/// The fields of a GitHub issue to open via [`create_issue`].
+pub struct NewIssue<'a> {
+    pub title: &'a str,
+    pub body: &'a str,
+    pub labels: &'a [&'a str],
+    /// Username to assign, or `None` for no assignee.
+    pub assignee: Option<&'a str>,
+}
+
 /// Create a GitHub issue using GitHub App authentication.
 /// Returns the HTML URL of the created issue.
 pub async fn create_issue(
@@ -24,11 +33,13 @@ pub async fn create_issue(
     app_id: &str,
     private_key_pem: &str,
     repo: &str,
-    title: &str,
-    body: &str,
-    labels: &[&str],
+    issue: NewIssue<'_>,
 ) -> anyhow::Result<String> {
     let token = get_installation_token(client, app_id, private_key_pem, repo).await?;
+
+    // Only send `assignees` when one is configured — GitHub rejects usernames
+    // it can't assign, so an empty list is the safe default.
+    let assignees: Vec<&str> = issue.assignee.into_iter().collect();
 
     let resp = client
         .post(format!("https://api.github.com/repos/{}/issues", repo))
@@ -36,10 +47,10 @@ pub async fn create_issue(
         .header("Accept", "application/vnd.github.v3+json")
         .header("User-Agent", "fegod")
         .json(&serde_json::json!({
-            "title": title,
-            "body": body,
-            "labels": labels,
-            "assignees": ["WytheHuang"],
+            "title": issue.title,
+            "body": issue.body,
+            "labels": issue.labels,
+            "assignees": assignees,
         }))
         .send()
         .await?;

@@ -68,11 +68,13 @@ The repo has two env files: backend at `.env` (required) and frontend at `fronte
 | `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)           |
 | `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
 | `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
+| `GITHUB_ISSUE_ASSIGNEE`             | No       | —                                         | GitHub username auto-assigned to `/report` issues (unset ⇒ none) |
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
 | `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
 | `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
 | `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter |
+| `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`               | Model for AI-generated `/report` titles                       |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=info` | Log filter |
 
 ### Frontend (`frontend/.env`)
 

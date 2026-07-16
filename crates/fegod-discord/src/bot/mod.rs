@@ -10,6 +10,13 @@ pub struct GithubConfig {
     pub app_id: Option<String>,
     pub private_key: Option<String>,
     pub repo: Option<String>,
+    /// GitHub username assigned to `/report` issues, or `None` for no assignee.
+    pub issue_assignee: Option<String>,
+}
+
+pub struct AnthropicConfig {
+    pub api_key: Option<String>,
+    pub model: String,
 }
 
 pub struct LavalinkConfig {
@@ -30,10 +37,14 @@ pub struct Data {
     pub(crate) github_private_key: Option<String>,
     /// GitHub repo in "owner/repo" format.
     pub(crate) github_repo: Option<String>,
+    /// GitHub username assigned to `/report` issues, or `None` for no assignee.
+    pub(crate) github_issue_assignee: Option<String>,
     /// Lavalink client, present when LAVALINK_HOST and LAVALINK_PASSWORD are set.
     pub(crate) lavalink: Option<LavalinkClient>,
     /// Anthropic API key for AI-generated issue titles in /report.
     pub(crate) anthropic_api_key: Option<String>,
+    /// Anthropic model used for AI-generated issue titles in /report.
+    pub(crate) anthropic_model: String,
 }
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -74,7 +85,7 @@ pub async fn build_framework(
     channel_id: Option<serenity::ChannelId>,
     github: GithubConfig,
     lavalink: LavalinkConfig,
-    anthropic_api_key: Option<String>,
+    anthropic: AnthropicConfig,
 ) -> anyhow::Result<()> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -139,8 +150,10 @@ pub async fn build_framework(
                     github_app_id: github.app_id,
                     github_private_key: github.private_key,
                     github_repo: github.repo,
+                    github_issue_assignee: github.issue_assignee,
                     lavalink,
-                    anthropic_api_key,
+                    anthropic_api_key: anthropic.api_key,
+                    anthropic_model: anthropic.model,
                 })
             })
         })
