@@ -61,7 +61,7 @@ cargo build                                            # full build
 3. **Develop** — run `cargo check` frequently for fast feedback.
 4. **Commit** using conventional commit messages.
 5. **Push** and open a pull request against `main`.
-6. **Pass CI** — GitHub Actions runs `cargo fmt --check`, `cargo clippy -D warnings`, and a workspace build for backend changes, plus ESLint, `tsc --noEmit`, and `next build` for frontend changes. The pre-commit hook (`.githooks/pre-commit`) runs the same fmt/clippy/lint/typecheck locally, so a clean commit usually means green CI.
+6. **Pass CI** — GitHub Actions runs `cargo fmt --check`, `cargo clippy -D warnings`, and a workspace build for backend changes, plus ESLint, `tsc --noEmit`, and `next build` for frontend changes. The hooks run the same checks locally — `.githooks/pre-commit` does the fast ones (fmt/lint/typecheck), and `.githooks/pre-push` runs the slower `cargo clippy` gate — so a clean push usually means green CI.
 7. **Merge** after at least one approval.
 
 ---
@@ -197,7 +197,7 @@ chore: upgrade axum to 0.8
 
 ## Code Standards
 
-The pre-commit hook enforces these automatically, but run them locally before pushing:
+The hooks enforce these automatically (fmt on commit, clippy on push), but you can run them locally any time:
 
 ```bash
 cargo fmt --all                                        # format (required)

@@ -6,9 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## First-time setup
 
-After cloning, run `./scripts/setup.sh` — it points git at `.githooks/` so
-the pre-commit hook activates (Rust `fmt` + `clippy`, plus frontend ESLint +
-`tsc --noEmit` when frontend files are staged). `dev.sh` invokes it
+After cloning, run `./scripts/setup.sh` — it points git at `.githooks/` so the
+hooks activate. The **pre-commit** hook runs the fast checks (Rust `fmt`, plus
+frontend ESLint + `tsc --noEmit` when frontend files are staged); the slower
+`cargo clippy --workspace --all-targets` gate moved to the **pre-push** hook so
+commits stay fast (CI still gates clippy on every PR). `dev.sh` invokes setup
 idempotently, so anyone who starts via `./dev.sh` gets it for free.
 
 ```bash
@@ -24,7 +26,7 @@ cargo build
 cargo build --release
 cargo run                                     # requires .env, listens on :8080
 cargo check                                   # fast type-check
-cargo clippy --workspace --all-targets -- -D warnings   # pre-commit runs this
+cargo clippy --workspace --all-targets -- -D warnings   # pre-push runs this
 cargo fmt --all -- --check
 cargo fmt --all
 
