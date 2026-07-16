@@ -14,6 +14,7 @@ import {
 } from "@/services/endpoints/music-endpoints";
 import { backendUrl } from "@/lib/backend";
 import { GUILD_ID_KEY } from "@/lib/constants";
+import type { MusicAction } from "@/types/api";
 
 export default function MusicClient() {
   const [inputValue, setInputValue] = useState("");
