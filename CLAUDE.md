@@ -43,6 +43,7 @@ bun run lint
 ./scripts/deploy.sh                    # full: pull, build frontend + backend, restart
 ./scripts/deploy.sh --frontend-only    # frontend only — no service restart
 ./scripts/deploy.sh --backend-only     # backend only — skip frontend build
+./scripts/deploy.sh --rollback         # repoint frontend to previous release (instant, no restart)
 ./scripts/deploy.sh v1.2.0             # checkout tag, full deploy
 ```
 
@@ -54,34 +55,11 @@ To test the webhook locally, send a POST to `http://localhost:8080/webhook/claud
 
 The repo has two env files: backend at `.env` (required) and frontend at `frontend/.env` (required for builds, contents may be near-empty). Copy each `.env.example` to `.env` before running.
 
-### Backend (`.env`)
-
-
-| Variable                            | Required | Default                                   | Description                                                   |
-| ----------------------------------- | -------- | ----------------------------------------- | ------------------------------------------------------------- |
-| `DISCORD_BOT_TOKEN`                 | Yes      | —                                         | Bot token from Discord Developer Portal                       |
-| `DISCORD_CLAUDE_STATUS_WEBHOOK_URL` | Yes      | —                                         | Discord channel webhook URL for Claude status alerts          |
-| `PUBLIC_URL`                        | No       | `http://localhost:<PORT>`                 | Public base URL (used by `/api-docs` command)                 |
-| `PORT`                              | No       | `8080`                                    | HTTP listen port                                              |
-| `DISCORD_CHANNEL_ID`                | No       | —                                         | Restrict all slash commands to one channel                    |
-| `DISCORD_GITHUB_WEBHOOK_URL`        | No       | —                                         | Discord channel webhook URL for GitHub PR/issue alerts        |
-| `GITHUB_APP_ID`                     | No       | —                                         | GitHub App ID (numeric or client ID like `Iv1.xxx`)           |
-| `GITHUB_APP_PRIVATE_KEY`            | No       | —                                         | GitHub App private key PEM (supports `\n` escape sequences)   |
-| `GITHUB_REPO`                       | No       | —                                         | GitHub repo in `owner/repo` format for issue creation         |
-| `GITHUB_ISSUE_ASSIGNEE`             | No       | —                                         | GitHub username auto-assigned to `/report` issues (unset ⇒ none) |
-| `GITHUB_WEBHOOK_SECRET`             | No       | —                                         | Secret for verifying `X-Hub-Signature-256` from GitHub        |
-| `LAVALINK_HOST`                     | No       | —                                         | Lavalink server URL (e.g. `http://localhost:2333`)            |
-| `LAVALINK_PASSWORD`                 | No       | —                                         | Lavalink server password                                      |
-| `ANTHROPIC_API_KEY`                 | No       | —                                         | Anthropic API key for AI-generated titles in `/report`        |
-| `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`               | Model for AI-generated `/report` titles                       |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=info` | Log filter |
-
-### Frontend (`frontend/.env`)
-
-| Variable           | Required | Default                  | Description                                                              |
-| ------------------ | -------- | ------------------------ | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_BACKEND_URL` | No | `http://localhost:8080` | Backend base URL the browser hits for `/api/*` and `/api/docs`. Baked in at build time. Set to `""` for same-origin (nginx) deploys. |
-| `NEXT_PUBLIC_*`    | No       | —                        | Any other browser-exposed vars (analytics keys, etc.). Baked in at build time. |
+The full, canonical env-var reference (backend + frontend tables) lives in
+[README.md → Environment variables](README.md#environment-variables). It is
+maintained in one place there so the two copies can't drift; the annotated
+`.env.example` / `frontend/.env.example` files are the other source of truth.
+Don't duplicate the table here — update README and the `.env.example` files.
 
 ## Architecture
 
@@ -244,7 +222,7 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 
 **Music system:**
 
-- Requires a running Lavalink v4.2+ server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`)
+- Requires a running Lavalink v4.2+ server (`LAVALINK_HOST` + `LAVALINK_PASSWORD`) — setup in [docs/lavalink.md](docs/lavalink.md)
 - `LavalinkClient` is stored in an `Arc<OnceLock<LavalinkClient>>` shared between the bot and the HTTP API layer
 - Per-player state (loop mode) is stored in `PlayerData` (an `Arc`-wrapped struct with a `Mutex<LoopMode>`)
 - Loop logic runs in `util/lavalink_events.rs`: `track_end` re-queues the track or appends it to the back depending on `LoopMode`

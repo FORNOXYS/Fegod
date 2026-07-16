@@ -70,7 +70,7 @@ The Rust binary serves only `/api/*` and `/webhook/*`. Everything else (home pag
 - A Discord bot token
 - A Discord channel webhook URL (for Claude status alerts)
 - A public HTTPS endpoint (for the status provider to reach)
-- *(Optional)* A Lavalink v4.2+ server for music playback
+- *(Optional)* A Lavalink v4.2+ server for music playback — see [docs/lavalink.md](docs/lavalink.md)
 
 ## Setup
 
@@ -127,8 +127,14 @@ Subsequent deploys (pull → build frontend + backend → restart):
 ./scripts/deploy.sh                   # full
 ./scripts/deploy.sh --frontend-only   # frontend only (no service restart)
 ./scripts/deploy.sh --backend-only    # backend only (skip frontend build)
+./scripts/deploy.sh --rollback        # repoint frontend to the previous release (instant)
 ./scripts/deploy.sh v1.2.0            # checkout tag, full deploy
 ```
+
+The frontend deploys atomically: each build is published to
+`frontend/releases/<ref>/` and a `frontend/current` symlink (which nginx serves)
+is flipped to it in one step, so a failed build never corrupts the live site.
+`--rollback` repoints that symlink to the previous release instantly.
 
 **6. Register the webhook on Statuspage**
 
@@ -155,11 +161,13 @@ Or use the `/api-docs` Discord command to get the full base URL.
 | `GITHUB_APP_ID`                     | No       | —                                                                        | GitHub App ID (numeric or client ID like `Iv1.xxx`)         |
 | `GITHUB_APP_PRIVATE_KEY`            | No       | —                                                                        | GitHub App private key PEM (supports `\n` escape sequences) |
 | `GITHUB_REPO`                       | No       | —                                                                        | GitHub repo in `owner/repo` format for issue creation       |
+| `GITHUB_ISSUE_ASSIGNEE`             | No       | —                                                                        | GitHub username auto-assigned to `/report` issues (unset ⇒ none) |
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                                                        | Secret for verifying `X-Hub-Signature-256` from GitHub      |
-| `LAVALINK_HOST`                     | No       | —                                                                        | Lavalink server URL (e.g. `localhost:2333`)                 |
+| `LAVALINK_HOST`                     | No       | —                                                                        | Lavalink server URL (e.g. `localhost:2333`) — see [docs/lavalink.md](docs/lavalink.md) |
 | `LAVALINK_PASSWORD`                 | No       | —                                                                        | Lavalink server password                                    |
 | `ANTHROPIC_API_KEY`                 | No       | —                                                                        | Anthropic API key for AI-generated `/report` titles         |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter                                          |
+| `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`                                              | Model for AI-generated `/report` titles                     |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=info` | Log filter                                           |
 
 ### Frontend (`frontend/.env`)
 
