@@ -285,7 +285,13 @@ Don't leave it half-committed as it is now.
 
 ## Priority 5 — Deploy & ops
 
-### 5.1 Give the deploy script a rollback path
+> **Done (Phase 6, 2026-07):** 5.1–5.4 landed. Deploy script now publishes
+> atomic frontend releases with a `current`/`previous` symlink and a `--rollback`
+> flag; the production hostname is reconciled on `fegod.fornoxys.com`; the env-var
+> tables are de-duplicated (README canonical, CLAUDE.md links to it); Lavalink
+> setup is documented in `docs/lavalink.md`. 5.5 (containerize) remains optional.
+
+### 5.1 Give the deploy script a rollback path — **done**
 
 `scripts/deploy.sh` is otherwise solid (`set -euo pipefail`, pre-flight checks, builds
 before restart, post-restart health check), but the frontend deploy is not atomic: a
@@ -296,7 +302,7 @@ symlink flip also gives you instant rollback: `ln -sfn releases/<prev> current`.
 the previously deployed ref at the start of the script so a `--rollback` flag knows where
 to go.
 
-### 5.2 Reconcile the production hostname
+### 5.2 Reconcile the production hostname — **done** (`fegod.fornoxys.com`)
 
 Three sources disagree: `nginx.conf:3` says `fegod.fornoxys.com`, `.env.example:57` says
 `https://fegod-dc-bot.fornoxys.com`, README uses `fegod.fornoxys.com`. Pick the real one
@@ -307,13 +313,13 @@ Note: the GitHub repo is named `FORNOXYS/Fegod` (renamed from `Fegod-Discord-bot
 Local clones with the old remote URL still work via GitHub's redirect, but should be
 updated: `git remote set-url origin https://github.com/FORNOXYS/Fegod.git`.
 
-### 5.3 Deduplicate the env-var documentation
+### 5.3 Deduplicate the env-var documentation — **done**
 
 The full backend + frontend env tables live in **both** `README.md:147–169` and
 `CLAUDE.md:58–80`. Keep the canonical table in README (or a `docs/CONFIG.md`) and have
 CLAUDE.md link to it — two hand-maintained copies will eventually disagree.
 
-### 5.4 Document Lavalink setup
+### 5.4 Document Lavalink setup — **done** (`docs/lavalink.md`)
 
 Music playback requires an external Lavalink v4.2+ server, but the repo contains no
 `application.yml` example and no setup steps — just two env vars and a link. Add a

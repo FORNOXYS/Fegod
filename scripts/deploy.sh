@@ -5,9 +5,24 @@
 #   ./scripts/deploy.sh --frontend-only          — pull, rebuild frontend only (no service restart)
 #   ./scripts/deploy.sh --backend-only           — pull, rebuild Rust binary, restart service
 #   ./scripts/deploy.sh --install                — full deploy + (re)install systemd service
+#   ./scripts/deploy.sh --rollback               — repoint the frontend to the previous release (instant)
 #   ./scripts/deploy.sh v1.2.0                   — checkout tag, full deploy
 #   ./scripts/deploy.sh v1.2.0 --frontend-only   — checkout tag, frontend-only deploy
 #   ./scripts/deploy.sh v1.2.0 --install         — checkout tag, full deploy + service install
+#
+# Atomic frontend releases
+# ------------------------
+# The frontend is published atomically: each build is rsynced into
+# `frontend/releases/<ref>/` and a `frontend/current` symlink is flipped to it
+# in one atomic step. nginx serves `frontend/current`, so a mid-build failure
+# can never leave a half-written directory being served — the last good release
+# stays live until the flip succeeds. `frontend/previous` tracks the prior
+# release so `--rollback` can repoint instantly.
+#
+# nginx must point at the symlink: `root /home/ubuntu/Fegod/frontend/current;`
+# (see nginx.conf). Migration is graceful — Next still writes `frontend/out`, so
+# an un-migrated nginx that still serves `frontend/out` keeps working; only the
+# atomicity/rollback guarantees require the symlink root.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,22 +30,50 @@ SERVICE_NAME="fegod"
 SERVICE_FILE="$REPO_ROOT/$SERVICE_NAME.service"
 BINARY_NAME="fegod"
 
+FRONTEND_DIR="$REPO_ROOT/frontend"
+RELEASES_DIR="$FRONTEND_DIR/releases"
+CURRENT_LINK="$FRONTEND_DIR/current"
+PREVIOUS_LINK="$FRONTEND_DIR/previous"
+KEEP_RELEASES=5   # how many release dirs to retain (current + previous are always kept)
+
 die()  { echo "ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
 
 # ── parse args ──────────────────────────────────────────────────────────────────
 INSTALL_SERVICE=false
+ROLLBACK=false
 SCOPE="full"   # full | frontend | backend
 TAG=""
 for arg in "$@"; do
     case "$arg" in
         --install)        INSTALL_SERVICE=true ;;
+        --rollback)       ROLLBACK=true ;;
         --frontend-only)  SCOPE="frontend" ;;
         --backend-only)   SCOPE="backend" ;;
         --*)              die "Unknown flag: $arg" ;;
         *)                [[ -z "$TAG" ]] && TAG="$arg" || die "Unexpected argument: $arg" ;;
     esac
 done
+
+# ── rollback: repoint frontend to the previous release, then exit ───────────────
+if [[ "$ROLLBACK" == true ]]; then
+    [[ "$SCOPE" == "full" ]] || die "--rollback cannot be combined with --frontend-only/--backend-only."
+    [[ "$INSTALL_SERVICE" == false ]] || die "--rollback cannot be combined with --install."
+    [[ -z "$TAG" ]] || die "--rollback does not take a tag argument."
+    [[ -L "$PREVIOUS_LINK" ]] || die "No previous release recorded — nothing to roll back to."
+
+    cur_target="$(readlink "$CURRENT_LINK" 2>/dev/null || true)"
+    prev_target="$(readlink "$PREVIOUS_LINK")"
+    [[ -d "$FRONTEND_DIR/$prev_target" ]] || die "Previous release dir is missing: $prev_target"
+
+    step "Rolling back frontend to $prev_target"
+    # Swap current <-> previous so a second --rollback returns to where you were.
+    [[ -n "$cur_target" ]] && ln -sfn "$cur_target" "$PREVIOUS_LINK"
+    ln -sfn "$prev_target" "$CURRENT_LINK"
+    echo "    Serving: current -> $prev_target"
+    echo "    nginx serves the symlink directly; no reload needed."
+    exit 0
+fi
 
 # Derive flags from scope so each step reads naturally (`if frontend:` not `if scope != backend:`)
 case "$SCOPE" in
@@ -53,6 +96,7 @@ fi
 if [[ "$DO_FRONTEND" == true ]]; then
     [[ -f frontend/.env ]] || die "frontend/.env not found — copy frontend/.env.example to frontend/.env."
     command -v bun >/dev/null || die "bun not found — install Bun first (https://bun.sh)."
+    command -v rsync >/dev/null || die "rsync not found — needed to publish frontend releases atomically."
 fi
 
 # ── fetch & checkout ────────────────────────────────────────────────────────────
@@ -66,11 +110,50 @@ else
     git pull --ff-only
 fi
 
-# ── build frontend ──────────────────────────────────────────────────────────────
+# ── build & publish frontend ─────────────────────────────────────────────────────
 if [[ "$DO_FRONTEND" == true ]]; then
     step "Building frontend (Next.js)"
-    (cd "$REPO_ROOT/frontend" && bun install && bun run build)
-    echo "    Static output: $REPO_ROOT/frontend/out"
+    (cd "$FRONTEND_DIR" && bun install && bun run build)
+    echo "    Static output: $FRONTEND_DIR/out"
+
+    # Release id: tag (if any) plus the short SHA so repeated deploys are distinct.
+    ref="$(git rev-parse --short HEAD)"
+    [[ -n "$TAG" ]] && ref="${TAG}-${ref}"
+    release_dir="$RELEASES_DIR/$ref"
+
+    step "Publishing release $ref"
+    mkdir -p "$release_dir"
+    # rsync the freshly-built output into the release dir; --delete keeps it a
+    # faithful copy when re-deploying the same ref.
+    rsync -a --delete "$FRONTEND_DIR/out/" "$release_dir/"
+
+    # Record the outgoing release as `previous` before flipping (skip if unchanged).
+    old_target="$(readlink "$CURRENT_LINK" 2>/dev/null || true)"
+    if [[ -n "$old_target" && "$old_target" != "releases/$ref" ]]; then
+        ln -sfn "$old_target" "$PREVIOUS_LINK"
+    fi
+
+    # Atomic flip: nginx starts serving the new release the instant this succeeds.
+    ln -sfn "releases/$ref" "$CURRENT_LINK"
+    echo "    Serving: current -> releases/$ref"
+
+    # Prune old releases, always keeping the current and previous targets.
+    keep_cur="$(basename "$(readlink "$CURRENT_LINK" 2>/dev/null || echo __none__)")"
+    keep_prev="$(basename "$(readlink "$PREVIOUS_LINK" 2>/dev/null || echo __none__)")"
+    kept=0
+    # Newest-first so we retain the most recent KEEP_RELEASES.
+    while IFS= read -r d; do
+        [[ -z "$d" ]] && continue
+        name="$(basename "$d")"
+        if [[ "$name" == "$keep_cur" || "$name" == "$keep_prev" ]]; then
+            continue
+        fi
+        kept=$((kept + 1))
+        if (( kept > KEEP_RELEASES )); then
+            rm -rf "$d"
+            echo "    Pruned old release: $name"
+        fi
+    done < <(ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null || true)
 fi
 
 # ── build backend ───────────────────────────────────────────────────────────────
@@ -111,5 +194,6 @@ if [[ "$DO_BACKEND" == true ]]; then
     fi
 else
     step "Frontend-only deploy complete"
+    echo "    Roll back with: ./scripts/deploy.sh --rollback"
     echo "    Reload nginx if cache headers changed: sudo systemctl reload nginx"
 fi
