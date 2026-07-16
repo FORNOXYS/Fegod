@@ -14,11 +14,14 @@
 #   ./scripts/bump-version.sh major          — 5.1.2 -> 6.0.0
 #   ./scripts/bump-version.sh minor --commit — also: git commit the bump
 #   ./scripts/bump-version.sh minor --commit --tag  — also: git tag vX.Y.Z
+#   ./scripts/bump-version.sh minor --tag --push    — commit, tag, push both
 #
 # Flags:
 #   --commit   stage Cargo.toml Cargo.lock frontend/package.json and commit
 #              "chore: bump version to X.Y.Z"
 #   --tag      create annotated tag vX.Y.Z (implies --commit)
+#   --push     push the commit (current branch) and, if tagged, the tag
+#              (implies --commit)
 #   --no-check skip `cargo check` (leaves Cargo.lock stale — not for releases)
 set -euo pipefail
 
@@ -28,6 +31,7 @@ pkg_json="$repo_root/frontend/package.json"
 
 do_commit=false
 do_tag=false
+do_push=false
 run_check=true
 bump_arg=""
 
@@ -35,9 +39,10 @@ for arg in "$@"; do
   case "$arg" in
     --commit)   do_commit=true ;;
     --tag)      do_tag=true; do_commit=true ;;
+    --push)     do_push=true; do_commit=true ;;
     --no-check) run_check=false ;;
     -h|--help)
-      sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
@@ -144,11 +149,22 @@ if $do_commit; then
   echo "committed: chore: bump version to $new_version"
   if $do_tag; then
     git tag -a "v$new_version" -m "v$new_version"
-    echo "tagged: v$new_version (push with: git push origin v$new_version)"
+    echo "tagged: v$new_version"
+  fi
+  if $do_push; then
+    branch="$(git rev-parse --abbrev-ref HEAD)"
+    git push origin "$branch"
+    echo "pushed: $branch"
+    if $do_tag; then
+      git push origin "v$new_version"
+      echo "pushed: v$new_version"
+    fi
+  elif $do_tag; then
+    echo "push with: git push origin HEAD && git push origin v$new_version"
   fi
 else
   echo
-  echo "next: review the diff, then commit (or re-run with --commit [--tag]):"
+  echo "next: review the diff, then commit (or re-run with --commit [--tag] [--push]):"
   echo "  git add Cargo.toml Cargo.lock frontend/package.json"
   echo "  git commit -m \"chore: bump version to $new_version\""
 fi
