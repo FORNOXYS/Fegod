@@ -75,6 +75,13 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+      - name: OpenAPI spec up to date
+        # Regenerate the committed spec from the utoipa/serde definitions and
+        # fail if it drifted. frontend/src/types/api.gen.ts is derived from this.
+        run: |
+          cargo run -p fegod-http --example openapi > frontend/openapi.json
+          git diff --exit-code frontend/openapi.json
+
   frontend:
     name: Frontend (Next.js)
     needs: changes
@@ -92,6 +99,13 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: API types up to date
+        # Regenerate the TS types from the committed OpenAPI spec and fail if
+        # they drifted. Regenerate locally with `bun run gen:openapi`.
+        run: |
+          bun run gen:openapi
+          git diff --exit-code src/types/api.gen.ts
 
       - name: Lint
         run: bun run lint

@@ -14,5 +14,6 @@ export const makeStore = () => {
 };
 
 export type AppStore = ReturnType<typeof makeStore>;
-export type RootState = ReturnType<AppStore["getState"]>;
-export type AppDispatch = AppStore["dispatch"];
+// RootState / AppDispatch (and the typed hooks that consumed them) were removed:
+// there are no Redux slices or dispatching components — RTK Query is used purely
+// for its query hooks (polling + tag invalidation on the music page).

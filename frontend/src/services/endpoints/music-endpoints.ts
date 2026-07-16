@@ -1,4 +1,5 @@
 import { api } from "../api";
+import type { NowPlayingData, MusicAction } from "@/types/api";
 
 export const musicEndpoints = api.injectEndpoints({
   endpoints: (build) => ({
