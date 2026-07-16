@@ -10,16 +10,16 @@ between the two adapter crates**.
                         │   fegod     │  binary — wires everything together
                         └──────┬──────┘
               ┌────────────────┼────────────────┐
-              ▼                                  ▼
+              ▼                                 ▼
       ┌───────────────┐                 ┌───────────────┐
       │  fegod-http   │  adapter        │ fegod-discord │  adapter
-      └──────┬────────┘                 └───────┬───────┘
-             │        ╲                 ╱        │            (no fegod-http ⇄
-             │         ╲               ╱         │             fegod-discord edge)
-             ▼          ▼             ▼          ▼
-     ┌────────────┐ ┌───────────┐ ┌───────────┐ ┌────────────┐
+      └──────┬────────┘                 └──────────────┬┘
+             │        ╲                 ╱              │            (no fegod-http ⇄
+             │         ╲               ╱               │             fegod-discord edge)
+             ▼          ▼             ▼                ▼
+     ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐
      │ fegod-core │ │fegod-notify│ │fegod-player│ │ fegod-core │   leaf crates
-     └────────────┘ └───────────┘ └───────────┘ └────────────┘   (depend on nothing
+     └────────────┘ └────────────┘ └────────────┘ └────────────┘   (depend on nothing
                                                                    in-workspace)
 ```
 
@@ -32,14 +32,14 @@ between the two adapter crates**.
 
 ## The crates
 
-| Crate            | Role    | Responsibility                                                                                             | In-workspace deps                | Heavy external deps                          | Consumed by                     |
-| ---------------- | ------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------- | ------------------------------- |
-| `fegod-core`     | leaf    | Env helpers (`load_dotenv`, `require`, `optional`) + `tracing` init.                                        | —                                | dotenvy, tracing-subscriber                  | every crate                     |
-| `fegod-notify`   | leaf    | Outbound Discord-webhook payloads (`WebhookMessage`/`Embed`), status color/label/emoji maps, `send_webhook`. | —                                | reqwest, serde, anyhow                       | `fegod-http`                    |
-| `fegod-player`   | leaf    | Shared music-player state: `PlayerData`, `LoopMode`, `get_loop_mode`, `format_ms`.                          | —                                | lavalink-rs, serenity, songbird, parking_lot, tokio | `fegod-http`, `fegod-discord` |
-| `fegod-http`     | adapter | Every HTTP route: REST `/api/*` (health, music) + webhook receivers `/webhook/*` (claude, github). Owns `AppState`. | `fegod-core`, `fegod-notify`, `fegod-player` | axum, utoipa, reqwest              | `fegod` (binary)                |
-| `fegod-discord`  | adapter | Discord bot framework, slash commands, Lavalink integration. Exposes `start()` and `new_lavalink_handle()`. | `fegod-core`, `fegod-player`     | poise, serenity, songbird, lavalink-rs       | `fegod` (binary)                |
-| `fegod` (binary) | —       | Loads env, builds the Lavalink handle + `AppState`, runs `tokio::select! { http, bot }`.                   | all of the above                 | axum, tokio                                  | —                               |
+| Crate            | Role    | Responsibility                                                                                                      | In-workspace deps                            | Heavy external deps                                 | Consumed by                   |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------- | ----------------------------- |
+| `fegod-core`     | leaf    | Env helpers (`load_dotenv`, `require`, `optional`) + `tracing` init.                                                | —                                            | dotenvy, tracing-subscriber                         | every crate                   |
+| `fegod-notify`   | leaf    | Outbound Discord-webhook payloads (`WebhookMessage`/`Embed`), status color/label/emoji maps, `send_webhook`.        | —                                            | reqwest, serde, anyhow                              | `fegod-http`                  |
+| `fegod-player`   | leaf    | Shared music-player state: `PlayerData`, `LoopMode`, `get_loop_mode`, `format_ms`.                                  | —                                            | lavalink-rs, serenity, songbird, parking_lot, tokio | `fegod-http`, `fegod-discord` |
+| `fegod-http`     | adapter | Every HTTP route: REST `/api/*` (health, music) + webhook receivers `/webhook/*` (claude, github). Owns `AppState`. | `fegod-core`, `fegod-notify`, `fegod-player` | axum, utoipa, reqwest                               | `fegod` (binary)              |
+| `fegod-discord`  | adapter | Discord bot framework, slash commands, Lavalink integration. Exposes `start()` and `new_lavalink_handle()`.         | `fegod-core`, `fegod-player`                 | poise, serenity, songbird, lavalink-rs              | `fegod` (binary)              |
+| `fegod` (binary) | —       | Loads env, builds the Lavalink handle + `AppState`, runs `tokio::select! { http, bot }`.                            | all of the above                             | axum, tokio                                         | —                             |
 
 Why `fegod-notify` and `fegod-player` are separate crates (not one `fegod-lib`,
 not folded into `fegod-core`): each is independently shared and carries an
