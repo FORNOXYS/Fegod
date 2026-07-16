@@ -708,8 +708,6 @@ name = "fegod-discord"
 version = "5.1.2"
 dependencies = [
  "anyhow",
- "axum",
- "chrono",
  "fegod-core",
  "jsonwebtoken",
  "lavalink-rs",
@@ -721,7 +719,6 @@ dependencies = [
  "songbird",
  "tokio",
  "tracing",
- "utoipa",
 ]
 
 [[package]]
