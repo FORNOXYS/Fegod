@@ -92,20 +92,21 @@ main ─────────────────────────
 ### Release Process
 
 1. All changes land in `main` via PRs.
-2. When ready to release, bump the version in `Cargo.toml` **and** `frontend/package.json` (they are kept in lockstep):
+2. When ready to release, bump the version in `Cargo.toml` **and** `frontend/package.json` (they are kept in lockstep). Use `./scripts/bump-version.sh`, which edits both files, refreshes `Cargo.lock`, and verifies lockstep in one shot:
+   ```bash
+   ./scripts/bump-version.sh minor --tag --push   # bump, commit, tag vX.Y.Z, push branch + tag
+   ```
+   Accepts an explicit `X.Y.Z` or a `major`/`minor`/`patch` keyword. Drop `--push` (or `--tag`) to stop earlier and review first; run with no flags to just edit the files and print the git commands. Equivalent manual steps:
    ```bash
    # Edit Cargo.toml:            [workspace.package] version = "X.Y.Z"
    # Edit frontend/package.json: "version": "X.Y.Z"
    cargo check  # updates Cargo.lock
    git add Cargo.toml Cargo.lock frontend/package.json
    git commit -m "chore: bump version to X.Y.Z"
-   ```
-3. Tag the release commit on `main` and push:
-   ```bash
    git tag vX.Y.Z
    git push origin main --tags
    ```
-4. Deploy the tag using `./scripts/deploy.sh vX.Y.Z`.
+3. Deploy the tag using `./scripts/deploy.sh vX.Y.Z`.
 
 ### Versioning
 
