@@ -33,7 +33,7 @@ version = "5.2.0"
 
 [workspace.dependencies]
 anyhow = "1"
-axum = {version = "0.7", features = ["json"]}
+axum = {version = "0.8", features = ["json"]}
 chrono = {version = "0.4", features = ["serde"]}
 dotenvy = "0.15"
 fegod-core = {path = "crates/fegod-core"}
