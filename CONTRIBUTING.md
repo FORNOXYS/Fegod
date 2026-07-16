@@ -25,7 +25,7 @@ Thank you for your interest in contributing. This guide covers the development w
 
 ## Getting Started
 
-**Prerequisites:** Rust 1.75+, [Bun](https://bun.sh), a Discord bot token, and a Discord webhook URL.
+**Prerequisites:** Rust (pinned via `rust-toolchain.toml`), [Bun](https://bun.sh) (pinned via `packageManager`), a Discord bot token, and a Discord webhook URL.
 
 ```bash
 git clone https://github.com/FORNOXYS/Fegod.git
