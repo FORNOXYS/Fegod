@@ -68,6 +68,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_settings_list",
     get,
     path = "/api/admin/settings",
     responses((status = 200, description = "List of settings", body = [SettingDto])),
@@ -83,6 +84,7 @@ async fn list(
 }
 
 #[utoipa::path(
+    operation_id = "admin_settings_get_one",
     get,
     path = "/api/admin/settings/{id}",
     params(("id" = i64, Path, description = "Setting ID")),
@@ -103,6 +105,7 @@ async fn get_one(
 }
 
 #[utoipa::path(
+    operation_id = "admin_settings_create",
     post,
     path = "/api/admin/settings",
     request_body = SettingCreate,
@@ -148,6 +151,7 @@ async fn create(
 }
 
 #[utoipa::path(
+    operation_id = "admin_settings_patch_setting",
     patch,
     path = "/api/admin/settings/{id}",
     params(("id" = i64, Path, description = "Setting ID")),
@@ -200,6 +204,7 @@ async fn patch_setting(
 }
 
 #[utoipa::path(
+    operation_id = "admin_settings_delete_setting",
     delete,
     path = "/api/admin/settings/{id}",
     params(("id" = i64, Path, description = "Setting ID")),

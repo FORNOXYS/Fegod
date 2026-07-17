@@ -55,6 +55,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_list",
     get,
     path = "/api/admin/roles",
     responses((status = 200, description = "List of roles", body = [RoleDto])),
@@ -90,6 +91,7 @@ async fn list(
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_get_one",
     get,
     path = "/api/admin/roles/{id}",
     params(("id" = i64, Path, description = "Role ID")),
@@ -122,6 +124,7 @@ async fn get_one(
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_create",
     post,
     path = "/api/admin/roles",
     request_body = RoleCreate,
@@ -167,6 +170,7 @@ async fn create(
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_patch_role",
     patch,
     path = "/api/admin/roles/{id}",
     params(("id" = i64, Path, description = "Role ID")),
@@ -213,6 +217,7 @@ async fn patch_role(
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_delete_role",
     delete,
     path = "/api/admin/roles/{id}",
     params(("id" = i64, Path, description = "Role ID")),
@@ -251,6 +256,7 @@ async fn delete_role(
 }
 
 #[utoipa::path(
+    operation_id = "admin_roles_set_permissions",
     put,
     path = "/api/admin/roles/{id}/permissions",
     params(("id" = i64, Path, description = "Role ID")),

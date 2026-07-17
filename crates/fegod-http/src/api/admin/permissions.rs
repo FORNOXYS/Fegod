@@ -30,6 +30,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_permissions_list",
     get,
     path = "/api/admin/permissions",
     responses((status = 200, description = "List of permissions", body = [PermissionDto])),

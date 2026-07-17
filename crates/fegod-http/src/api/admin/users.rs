@@ -69,6 +69,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_create",
     post,
     path = "/api/admin/users",
     request_body = CreateUserInput,
@@ -172,6 +173,7 @@ async fn create(
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_list",
     get,
     path = "/api/admin/users",
     responses(
@@ -212,6 +214,7 @@ async fn list(
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_get_one",
     get,
     path = "/api/admin/users/{id}",
     params(("id" = i64, Path, description = "User ID")),
@@ -251,6 +254,7 @@ async fn get_one(
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_patch_user",
     patch,
     path = "/api/admin/users/{id}",
     params(("id" = i64, Path, description = "User ID")),
@@ -316,6 +320,7 @@ async fn patch_user(
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_delete_user",
     delete,
     path = "/api/admin/users/{id}",
     params(("id" = i64, Path, description = "User ID")),
@@ -354,6 +359,7 @@ async fn delete_user(
 }
 
 #[utoipa::path(
+    operation_id = "admin_users_set_roles",
     put,
     path = "/api/admin/users/{id}/roles",
     params(("id" = i64, Path, description = "User ID")),

@@ -71,6 +71,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_flags_list",
     get,
     path = "/api/admin/flags",
     responses((status = 200, description = "List of feature flags", body = [FlagDto])),
@@ -86,6 +87,7 @@ async fn list(
 }
 
 #[utoipa::path(
+    operation_id = "admin_flags_get_one",
     get,
     path = "/api/admin/flags/{id}",
     params(("id" = i64, Path, description = "Flag ID")),
@@ -106,6 +108,7 @@ async fn get_one(
 }
 
 #[utoipa::path(
+    operation_id = "admin_flags_create",
     post,
     path = "/api/admin/flags",
     request_body = FlagCreate,
@@ -152,6 +155,7 @@ async fn create(
 }
 
 #[utoipa::path(
+    operation_id = "admin_flags_patch_flag",
     patch,
     path = "/api/admin/flags/{id}",
     params(("id" = i64, Path, description = "Flag ID")),
@@ -208,6 +212,7 @@ async fn patch_flag(
 }
 
 #[utoipa::path(
+    operation_id = "admin_flags_delete_flag",
     delete,
     path = "/api/admin/flags/{id}",
     params(("id" = i64, Path, description = "Flag ID")),

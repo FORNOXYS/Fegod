@@ -64,6 +64,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 #[utoipa::path(
+    operation_id = "admin_audit_list",
     get,
     path = "/api/admin/audit",
     params(ListParams),
