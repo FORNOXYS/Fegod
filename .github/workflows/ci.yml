@@ -4,7 +4,10 @@ on:
   pull_request:
     branches: [main, release]
   push:
-    branches: [main, release]
+    # CI runs on PRs before merge; the push run on main would just re-test the
+    # squashed commit, so it's dropped. `release` stays because the release flow
+    # fast-forwards into it directly (no PR).
+    branches: [release]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
