@@ -18,6 +18,7 @@
 #   ./scripts/bump-version.sh minor --commit — also: git commit the bump
 #   ./scripts/bump-version.sh minor --commit --tag  — also: git tag vX.Y.Z
 #   ./scripts/bump-version.sh minor --tag --push    — commit, tag, push both
+#   ./scripts/bump-version.sh minor --pr            — full release via a GitHub PR (branch, bump, PR, squash-merge, tag, push)
 #
 # Flags:
 #   --commit   stage Cargo.toml Cargo.lock frontend/package.json
@@ -25,6 +26,11 @@
 #   --tag      create annotated tag vX.Y.Z (implies --commit)
 #   --push     push the commit (current branch) and, if tagged, the tag
 #              (implies --commit)
+#   --pr       run the whole release through GitHub (needs `gh`): create a
+#              chore/release-vX.Y.Z branch, commit the bump, push it, open a PR
+#              against the current branch, squash-merge it (--admin), then tag
+#              vX.Y.Z on the merged base branch and push the tag. Run from a
+#              clean `main`. Standalone — ignores --commit/--tag/--push.
 #   --no-check skip `cargo check` (leaves Cargo.lock stale — not for releases)
 set -euo pipefail
 
@@ -36,6 +42,7 @@ openapi_json="$repo_root/frontend/openapi.json"
 do_commit=false
 do_tag=false
 do_push=false
+do_pr=false
 run_check=true
 bump_arg=""
 
@@ -44,9 +51,10 @@ for arg in "$@"; do
     --commit)   do_commit=true ;;
     --tag)      do_tag=true; do_commit=true ;;
     --push)     do_push=true; do_commit=true ;;
+    --pr)       do_pr=true ;;
     --no-check) run_check=false ;;
     -h|--help)
-      sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
@@ -111,6 +119,23 @@ if [[ "$new_version" == "$current" ]]; then
   exit 1
 fi
 
+# --pr drives the entire release through GitHub, so check the tooling and repo
+# state up front — before touching any files — and fail fast if unmet.
+if $do_pr; then
+  command -v gh >/dev/null 2>&1 || {
+    echo "error: --pr requires the GitHub CLI (gh) on PATH" >&2
+    exit 1
+  }
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "error: --pr needs an authenticated gh (run 'gh auth login')" >&2
+    exit 1
+  fi
+  if [[ -n "$(cd "$repo_root" && git status --porcelain)" ]]; then
+    echo "error: --pr needs a clean working tree — commit or stash first" >&2
+    exit 1
+  fi
+fi
+
 # --- Rewrite Cargo.toml: only the version line inside [workspace.package]. ---
 awk -v new="$new_version" '
   /^\[workspace\.package\]/ { in_section = 1; print; next }
@@ -161,7 +186,45 @@ fi
 # Sanity: the two files must now agree.
 "$repo_root/scripts/check-version-lockstep.sh"
 
-if $do_commit; then
+if $do_pr; then
+  # Full release through GitHub. The version files are already rewritten in the
+  # working tree above; carry them onto a release branch, open + squash-merge a
+  # PR, then tag the merged base branch.
+  cd "$repo_root"
+  base_branch="$(git rev-parse --abbrev-ref HEAD)"
+  release_branch="chore/release-v$new_version"
+
+  echo "opening release PR: $release_branch -> $base_branch"
+  git switch -c "$release_branch"
+  git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json
+  git commit -m "chore: bump version to $new_version"
+  git push -u origin "$release_branch"
+
+  pr_body="$(cat <<EOF
+Automated release bump to \`$new_version\`, opened by \`scripts/bump-version.sh --pr\`.
+
+Bumps \`Cargo.toml\` + \`Cargo.lock\`, \`frontend/package.json\`, and \`frontend/openapi.json\` in lockstep. Squash-merged, then tagged \`v$new_version\`.
+EOF
+)"
+  gh pr create \
+    --base "$base_branch" \
+    --head "$release_branch" \
+    --title "chore: bump version to $new_version" \
+    --body "$pr_body"
+
+  # Move off the release branch so --delete-branch can remove it, then merge.
+  git switch "$base_branch"
+  gh pr merge "$release_branch" --squash --delete-branch --admin
+  echo "merged PR into $base_branch"
+
+  # Fast-forward local base to the merged commit and tag it there.
+  git fetch origin "$base_branch"
+  git merge --ff-only "origin/$base_branch"
+  git tag -a "v$new_version" -m "v$new_version"
+  git push origin "v$new_version"
+  echo "released: v$new_version tagged on $base_branch and pushed"
+
+elif $do_commit; then
   cd "$repo_root"
   git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json
   git commit -m "chore: bump version to $new_version"
