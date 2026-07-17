@@ -50,19 +50,56 @@ for the coming `fegod-db` (see Phase 8, issues #99/#100).
 
 ## Layering rules
 
-1. A **leaf crate must not depend on an adapter crate** (or on another crate that
-   does). Leaf crates stay light.
-2. The **two adapter crates must not depend on each other.** Shared types go into
-   a leaf crate that both can read (this is exactly what `fegod-notify` /
-   `fegod-player` are for).
+Every crate sits in one of four **tiers**, and a dependency may only ever point
+to a **strictly lower** tier:
+
+```mermaid
+graph TD
+    subgraph BINARY [BINARY tier]
+        fegod
+    end
+    subgraph ADAPTER [ADAPTER tier]
+        http[fegod-http]
+        discord[fegod-discord]
+        migration["fegod-migration (incoming)"]
+    end
+    subgraph DOMAIN [DOMAIN tier]
+        notify[fegod-notify]
+        player[fegod-player]
+        db["fegod-db (incoming)"]
+    end
+    subgraph FOUNDATION [FOUNDATION tier]
+        core[fegod-core]
+    end
+
+    fegod --> http & discord & migration
+    http --> notify & player & core
+    discord --> player & core
+    migration --> db
+    notify & player & db --> core
+```
+
+That single "strictly lower tier" rule gives you, concretely:
+
+1. A **leaf/domain crate must not depend on an adapter crate** — that would be an
+   upward edge. Leaf crates stay light.
+2. The **two adapter crates must not depend on each other** (same tier is not
+   *strictly* lower). Shared types go into a domain crate that both can read —
+   this is exactly what `fegod-notify` / `fegod-player` are for.
 3. **Domain types don't cross the API/Discord boundary raw.** HTTP DTOs map
    explicitly (e.g. `fegod-http`'s `LoopModeDto` is built `From<LoopMode>`), so a
-   shared-type change can't silently reshape the OpenAPI contract.
+   shared-type change can't silently reshape the OpenAPI contract. **This is a
+   hard requirement for the incoming `fegod-db`:** sea-orm entity structs must
+   never appear in an HTTP DTO or a Discord embed — handlers map entity → DTO in
+   `dto.rs`, so a schema change can't break the generated frontend types (#100).
 
-Rule 2 is enforced in CI: the **Backend** job (`.github/workflows/ci.yml`) runs a
-`cargo metadata` + `jq` guard that fails if `fegod-http` ever declares a
-dependency on `fegod-discord`. Extend that guard when you add a new invariant
-worth locking down.
+All of this is enforced in CI (and the pre-push hook) by
+[`scripts/check-layering.sh`](../scripts/check-layering.sh): it reads the resolved
+graph from `cargo metadata`, classifies each crate via a `role_of()` table, and
+fails on any edge that isn't strictly downward — **or on any `fegod-*` crate the
+table doesn't classify**, so a new crate cannot silently land outside the rules
+(#99, #102). `fegod-db` and `fegod-migration` are already pre-registered in that
+table for the `feat/db-and-oauth` branch and stay dormant until they exist.
 
 ## Adding a new crate
 
@@ -103,19 +140,30 @@ Then:
 
 4. **Depend on it** from consumers with `fegod-<name> = {workspace = true}`.
 
-5. **Respect the layering.** If it's a leaf crate, it must not depend on
-   `fegod-http` / `fegod-discord`. If it's an adapter, it must not depend on the
-   *other* adapter. If the new crate introduces an invariant worth locking down,
-   extend the CI layering guard in `.github/workflows/ci.yml`.
+5. **Classify it for the layering guard — required.** Add the crate to
+   `role_of()` in [`scripts/check-layering.sh`](../scripts/check-layering.sh) with
+   its tier (`FOUNDATION` / `DOMAIN` / `ADAPTER` / `BINARY`). CI **fails on any
+   unclassified `fegod-*` crate**, so this isn't optional. Picking the tier *is*
+   the layering decision: a leaf/domain crate must not depend on an adapter; the
+   two adapters must not depend on each other.
 
 6. **Tests from day one.** CI's `changes` job already globs `crates/**`, so a new
    crate is type-checked, linted (`clippy -D warnings`), built, and tested with no
-   workflow change.
+   workflow change. **DB-backed crates need a service, though:** repository/entity
+   tests either use an in-memory SQLite handle, or the Backend job gains a
+   `postgres` service container and the tests read `DATABASE_URL`. Migrations must
+   be proven to apply against a fresh Postgres (`migration up`) in CI — don't
+   introduce a crate with zero tests.
 
-7. **Add its log target** to the `RUST_LOG` default in `src/main.rs` (and the
+7. **Land the env + config in the same PR.** Any new `DATABASE_URL` / secret /
+   key the crate reads goes into `.env.example` **and** the single canonical env
+   table in the [README](../README.md#environment-variables) in the *same* PR that
+   adds the crate — the two must never drift.
+
+8. **Add its log target** to the `RUST_LOG` default in `src/main.rs` (and the
    README env table) if the crate emits `tracing` output.
 
-8. **Update the docs:** this file's table + graph, the README *Project layout*
+9. **Update the docs:** this file's table + graph, the README *Project layout*
    section, and the CLAUDE.md architecture walkthrough.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the narrower "new slash command" and

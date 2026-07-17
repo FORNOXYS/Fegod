@@ -7,4 +7,8 @@ set -euo pipefail
 echo ">>> cargo clippy (pre-push)"
 cargo clippy --workspace --all-targets -- -D warnings
 
+# Layering guard (issue #99) — cheap `cargo metadata` check; also gated in CI.
+echo ">>> crate layering (pre-push)"
+"$(git rev-parse --show-toplevel)/scripts/check-layering.sh"
+
 echo ">>> pre-push checks passed"
