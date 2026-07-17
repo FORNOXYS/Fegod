@@ -23,6 +23,13 @@
 # (see nginx.conf). Migration is graceful — Next still writes `frontend/out`, so
 # an un-migrated nginx that still serves `frontend/out` keeps working; only the
 # atomicity/rollback guarantees require the symlink root.
+#
+# Database migrations
+# -------------------
+# When the DB lands (fegod-migration crate + DATABASE_URL in .env), a full/backend
+# deploy takes a pg_dump backup and runs `migration up` between the build and the
+# service restart. Until then this is a no-op. Policy + restore runbook:
+# docs/migrations.md.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,6 +42,8 @@ RELEASES_DIR="$FRONTEND_DIR/releases"
 CURRENT_LINK="$FRONTEND_DIR/current"
 PREVIOUS_LINK="$FRONTEND_DIR/previous"
 KEEP_RELEASES=5   # how many release dirs to retain (current + previous are always kept)
+BACKUP_DIR="$REPO_ROOT/backups"   # pre-migration pg_dump backups live here
+KEEP_BACKUPS=10   # how many pre-migration backups to retain
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
@@ -161,6 +170,56 @@ if [[ "$DO_BACKEND" == true ]]; then
     step "Building release binary"
     cargo build --release --workspace
     echo "    Binary: $REPO_ROOT/target/release/$BINARY_NAME"
+fi
+
+# ── database migrations ──────────────────────────────────────────────────────────
+# Apply pending migrations AFTER the binary builds and BEFORE the service
+# restarts, taking a pg_dump backup first so a bad migration is recoverable
+# (issue #101). A failing migration aborts here (set -e) — the service is NOT
+# restarted onto a half-migrated schema; restore the backup and investigate.
+#
+# This is a no-op until the DB lands: skipped unless the fegod-migration crate
+# exists *and* DATABASE_URL is set in .env. Migration policy (backward-compat,
+# two-release destructive changes, restore steps): docs/migrations.md.
+if [[ "$DO_BACKEND" == true && -f "$REPO_ROOT/crates/fegod-migration/Cargo.toml" ]]; then
+    # Read DATABASE_URL from .env without sourcing it (the file has multiline
+    # secrets that are unsafe to `source`). Commented lines start with '#' and
+    # are ignored by the anchored match; strip optional surrounding quotes.
+    db_url="$(sed -n 's/^[[:space:]]*DATABASE_URL=//p' .env 2>/dev/null | tail -n1)"
+    db_url="${db_url%\"}"; db_url="${db_url#\"}"
+    db_url="${db_url%\'}"; db_url="${db_url#\'}"
+
+    if [[ -z "$db_url" ]]; then
+        step "Skipping migrations — DATABASE_URL not set in .env"
+    else
+        step "Backing up database before migrating"
+        if command -v pg_dump >/dev/null; then
+            mkdir -p "$BACKUP_DIR"
+            backup_file="$BACKUP_DIR/pre-migrate-$(date +%Y%m%d-%H%M%S).dump"
+            if pg_dump --no-owner --format=custom "$db_url" -f "$backup_file" 2>/dev/null; then
+                echo "    Backup: $backup_file"
+                # Prune old backups, keeping the newest KEEP_BACKUPS.
+                kept=0
+                while IFS= read -r f; do
+                    [[ -z "$f" ]] && continue
+                    kept=$((kept + 1))
+                    if (( kept > KEEP_BACKUPS )); then
+                        rm -f "$f"
+                        echo "    Pruned old backup: $(basename "$f")"
+                    fi
+                done < <(ls -1t "$BACKUP_DIR"/pre-migrate-*.dump 2>/dev/null || true)
+            else
+                echo "    WARNING: pg_dump failed (first deploy / empty database?) — continuing WITHOUT a backup."
+                rm -f "$backup_file"
+            fi
+        else
+            echo "    WARNING: pg_dump not found — install postgresql-client for pre-migration backups. Continuing WITHOUT a backup."
+        fi
+
+        step "Applying database migrations (migration up)"
+        DATABASE_URL="$db_url" cargo run --release -q -p fegod-migration --bin migration -- up
+        echo "    Migrations applied."
+    fi
 fi
 
 # ── install service ─────────────────────────────────────────────────────────────
