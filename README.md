@@ -4,11 +4,18 @@ A Rust + Next.js application for FORNOXYS. The Rust binary runs a Discord bot an
 
 ## How it works
 
+```mermaid
+flowchart LR
+    provider["Status provider<br/>(Statuspage / GitHub)"] -->|POST /webhook/&lt;provider&gt;| binary
+    browser([Browser]) -->|/api/* — REST + OpenAPI| binary["Rust binary (axum)"]
+    browser -->|/| nginx["Next.js static export<br/>(nginx)"]
+    binary -->|forwards embed| discord[["Discord channel webhook"]]
 ```
-status provider  →  POST /webhook/<provider>  →  Discord channel webhook
-browser          →  /api/* (REST + OpenAPI)   →  Rust binary (axum)
-browser          →  /                         →  Next.js static export (nginx)
-```
+
+- **Webhooks** — a status provider POSTs to `/webhook/<provider>`; the Rust binary
+  turns it into a color-coded embed and forwards it to a Discord channel webhook.
+- **API** — the browser (and the `/music` page) calls `/api/*` on the Rust binary.
+- **Site** — everything else is the Next.js static export, served by nginx.
 
 Incidents and component status changes are rendered as color-coded Discord embeds:
 

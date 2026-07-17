@@ -71,13 +71,22 @@ cargo build                                            # full build
 
 This repo uses a **trunk-based flow** — all work lands in `main`, and production releases are tagged directly on `main`.
 
+```mermaid
+gitGraph
+    commit
+    branch feat-name
+    commit
+    checkout main
+    merge feat-name tag: "PR"
+    commit tag: "vX.Y.Z"
+    branch fix-name
+    commit
+    checkout main
+    merge fix-name tag: "PR"
 ```
-main ──────────────────────────────────────────────── (ongoing development)
-  │                                                     ▲
-  ├── feat/<name>   ── PR ──► main                      │
-  ├── fix/<name>    ── PR ──► main                      └── tagged releases (vX.Y.Z)
-  └── docs/<name>   ── PR ──► main
-```
+
+Short-lived `feat/`, `fix/`, `docs/`, … branches each open a PR into `main`; releases
+are tagged (`vX.Y.Z`) directly on `main`.
 
 ### Branches
 
