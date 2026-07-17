@@ -69,7 +69,7 @@ export default function HomeClient() {
                 height={140}
               />
               <h1 className="font-syne text-[1.8rem] font-extrabold text-text1 tracking-tight leading-tight">
-                Fegod Discord Bot
+                Fegod
               </h1>
               <div className="flex items-center justify-center gap-1.5 mt-2 mb-4">
                 <Badge variant="version">

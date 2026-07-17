@@ -3,7 +3,7 @@ import { LegalPage, Section } from "@/components/legal-page";
 import { GITHUB_URL } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Fegod Discord Bot",
+  title: "Privacy Policy — Fegod",
 };
 
 export default function PrivacyPage() {
@@ -17,8 +17,8 @@ export default function PrivacyPage() {
       ]}
     >
       <Section title="1. Overview">
-        FORNOXYS operates Fegod Discord Bot. This policy explains what data we
-        collect, how it is used, and your rights regarding that data.
+        FORNOXYS operates Fegod. This policy explains what data we collect, how
+        it is used, and your rights regarding that data.
       </Section>
 
       <Section title="2. Data We Collect">

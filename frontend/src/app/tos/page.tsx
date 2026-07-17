@@ -3,7 +3,7 @@ import { LegalPage, Section } from "@/components/legal-page";
 import { GITHUB_URL } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — Fegod Discord Bot",
+  title: "Terms of Service — Fegod",
 };
 
 export default function TosPage() {
@@ -17,24 +17,22 @@ export default function TosPage() {
       ]}
     >
       <Section title="1. Acceptance">
-        By adding Fegod Discord Bot to your server or using any of its features,
-        you agree to these Terms of Service. If you do not agree, remove the bot
-        from your server.
+        By adding Fegod to your server or using any of its features, you agree
+        to these Terms of Service. If you do not agree, remove the bot from your
+        server.
       </Section>
 
       <Section title="2. Description of Service">
-        Fegod Discord Bot is a webhook gateway and Discord bot operated by
-        FORNOXYS. It receives status page events from external providers and
-        forwards them as formatted embeds to configured Discord channels.
+        Fegod is a webhook gateway and Discord bot operated by FORNOXYS. It
+        receives status page events from external providers and forwards them as
+        formatted embeds to configured Discord channels.
       </Section>
 
       <Section title="3. Acceptable Use">
         <p>You agree not to:</p>
         <ul className="list-disc pl-5 mt-2 space-y-1">
           <li>Use the bot to distribute spam, malware, or illegal content.</li>
-          <li>
-            Attempt to disrupt, reverse-engineer, or exploit the service.
-          </li>
+          <li>Attempt to disrupt, reverse-engineer, or exploit the service.</li>
           <li>
             Use the service in violation of Discord&apos;s{" "}
             <a
