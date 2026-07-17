@@ -146,6 +146,20 @@ https://YOUR_PUBLIC_HOST/webhook/claude
 
 Or use the `/api-docs` Discord command to get the full base URL.
 
+## Run with Docker
+
+For local dev or disaster recovery, a multi-stage [`Dockerfile`](Dockerfile) and
+[`docker-compose.yml`](docker-compose.yml) bring up the backend, frontend,
+Lavalink, and Postgres with only Docker installed:
+
+```bash
+cp .env.example .env          # add your Discord token + webhook
+docker compose up -d --build  # backend :8080, frontend :3000, lavalink, postgres
+```
+
+Full guide — build targets, subsets, and gotchas — in [docs/docker.md](docs/docker.md).
+Production still uses the systemd deploy (`scripts/deploy.sh`).
+
 ## Environment variables
 
 ### Backend (`.env`)
