@@ -5,23 +5,28 @@ The crates fall into two roles, and the dependency graph only ever points
 **downward** (binary → adapters → leaf crates). There is deliberately **no edge
 between the two adapter crates**.
 
+```mermaid
+flowchart TD
+    fegod["fegod<br/><i>binary — wires everything together</i>"]
+
+    subgraph adapters [adapters — talk to the outside world, never to each other]
+        http[fegod-http]
+        discord[fegod-discord]
+    end
+
+    subgraph leaves [leaf crates — depend on nothing in-workspace]
+        core[fegod-core]
+        notify[fegod-notify]
+        player[fegod-player]
+    end
+
+    fegod --> http & discord
+    http --> core & notify & player
+    discord --> core & player
 ```
-                        ┌─────────────┐
-                        │   fegod     │  binary — wires everything together
-                        └──────┬──────┘
-              ┌────────────────┼────────────────┐
-              ▼                                 ▼
-      ┌───────────────┐                 ┌───────────────┐
-      │  fegod-http   │  adapter        │ fegod-discord │  adapter
-      └──────┬────────┘                 └──────────────┬┘
-             │        ╲                 ╱              │            (no fegod-http ⇄
-             │         ╲               ╱               │             fegod-discord edge)
-             ▼          ▼             ▼                ▼
-     ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐
-     │ fegod-core │ │fegod-notify│ │fegod-player│ │ fegod-core │   leaf crates
-     └────────────┘ └────────────┘ └────────────┘ └────────────┘   (depend on nothing
-                                                                   in-workspace)
-```
+
+_There is deliberately **no edge between `fegod-http` and `fegod-discord`** — every
+arrow points downward only._
 
 - **Leaf crates** (`fegod-core`, `fegod-notify`, `fegod-player`) are
   dependency-light and depend on nothing else in the workspace. They exist to be
