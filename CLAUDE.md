@@ -120,9 +120,13 @@ crates that talk to the outside world:
 Dependency direction (downward only — no adapter-to-adapter edge): the leaf
 crates `fegod-core`/`fegod-notify`/`fegod-player` depend on nothing in-workspace;
 both adapters (`fegod-http`, `fegod-discord`) depend on leaf crates but **never on
-each other**; `fegod` depends on all of them. No cycles. CI enforces the
-"`fegod-http` must not depend on `fegod-discord`" edge via a `cargo tree` guard
-in the Backend job (issue #87).
+each other**; `fegod` depends on all of them. No cycles. CI (and the pre-push
+hook) enforce this with `scripts/check-layering.sh`: a `cargo metadata`-driven
+guard that assigns every crate a tier (FOUNDATION < DOMAIN < ADAPTER < BINARY),
+fails on any edge that isn't strictly downward (covering the original #87
+`fegod-http`↛`fegod-discord` edge), and fails on any unclassified `fegod-*` crate
+so new crates can't slip past the tooling (issues #99, #102). See
+[docs/crates.md](docs/crates.md).
 
 ```
 .

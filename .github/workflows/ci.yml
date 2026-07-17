@@ -69,26 +69,14 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Enforce crate layering (#87)
-        # Adapter crates must not depend on each other: fegod-http must never
-        # depend on fegod-discord. Shared types live in the fegod-notify /
-        # fegod-player leaf crates instead. Fail loudly if the edge comes back.
-        #
-        # Query the resolved graph via `cargo metadata` (authoritative JSON,
-        # unlike scraping `cargo tree` text) and count fegod-http's declared
-        # dependencies named fegod-discord. Capturing each command's output into
-        # a variable under `set -euo pipefail` means a cargo/jq failure aborts the
-        # step loudly instead of passing vacuously (an `if cmd | grep` pipeline
-        # would swallow a cargo error as "no match" and go green).
-        run: |
-          set -euo pipefail
-          meta="$(cargo metadata --format-version 1 --no-deps)"
-          edge="$(printf '%s' "$meta" | jq -r '[.packages[] | select(.name=="fegod-http") | .dependencies[]?.name | select(.=="fegod-discord")] | length')"
-          if [ "$edge" != "0" ]; then
-            echo "::error::fegod-http must not depend on fegod-discord — see issue #87 (use fegod-notify / fegod-player)"
-            exit 1
-          fi
-          echo "OK: fegod-http does not depend on fegod-discord"
+      - name: Enforce crate layering (#99)
+        # Data-driven guard over the whole workspace graph: every crate has a
+        # tier (FOUNDATION < DOMAIN < ADAPTER < BINARY) and dependencies may only
+        # point to a strictly lower tier. This covers the original #87 invariant
+        # (fegod-http must not depend on fegod-discord) plus every other layering
+        # rule, and fails on any unclassified crate so new crates can't slip past
+        # the tooling (#102). See scripts/check-layering.sh + docs/crates.md.
+        run: ./scripts/check-layering.sh
 
       - name: cargo build
         run: cargo build --workspace --all-targets
