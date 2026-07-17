@@ -104,9 +104,16 @@ are tagged (`vX.Y.Z`) directly on `main`.
 1. All changes land in `main` via PRs.
 2. When ready to release, bump the version in `Cargo.toml`, `frontend/package.json` **and** `frontend/openapi.json` (they are kept in lockstep). Use `./scripts/bump-version.sh`, which edits all three files, refreshes `Cargo.lock`, and verifies lockstep in one shot:
    ```bash
-   ./scripts/bump-version.sh minor --tag --push   # bump, commit, tag vX.Y.Z, push branch + tag
+   ./scripts/bump-version.sh minor --pr           # PR-based: branch, bump, open PR, squash-merge, tag, push (needs gh)
+   ./scripts/bump-version.sh minor --tag --push   # direct-to-main: bump, commit, tag vX.Y.Z, push branch + tag
    ```
-   Accepts an explicit `X.Y.Z` or a `major`/`minor`/`patch` keyword. Drop `--push` (or `--tag`) to stop earlier and review first; run with no flags to just edit the files and print the git commands. Equivalent manual steps:
+   Accepts an explicit `X.Y.Z` or a `major`/`minor`/`patch` keyword. `--pr` runs
+   the whole release through a GitHub PR from a clean `main` (opens the bump PR,
+   squash-merges it with `--admin`, then tags the merged commit and pushes the
+   tag) — use it when you want the bump to go through review/CI instead of
+   landing straight on `main`. Drop `--push` (or `--tag`) to stop earlier and
+   review first; run with no flags to just edit the files and print the git
+   commands. Equivalent manual steps:
    ```bash
    # Edit Cargo.toml:            [workspace.package] version = "X.Y.Z"
    # Edit frontend/package.json: "version": "X.Y.Z"
