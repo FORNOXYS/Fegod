@@ -1,13 +1,11 @@
 name: CI
 
 on:
+  # CI runs only on PRs, before merge. No `push` trigger: the push run on main
+  # would just re-test the already-validated squash-merged commit, and the
+  # `release` branch is deprecated.
   pull_request:
-    branches: [main, release]
-  push:
-    # CI runs on PRs before merge; the push run on main would just re-test the
-    # squashed commit, so it's dropped. `release` stays because the release flow
-    # fast-forwards into it directly (no PR).
-    branches: [release]
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
