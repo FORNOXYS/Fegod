@@ -707,6 +707,7 @@ version = "5.5.0"
 dependencies = [
  "anyhow",
  "fegod-core",
+ "fegod-player",
  "jsonwebtoken",
  "lavalink-rs",
  "parking_lot",
@@ -728,7 +729,8 @@ dependencies = [
  "axum",
  "chrono",
  "fegod-core",
- "fegod-discord",
+ "fegod-notify",
+ "fegod-player",
  "hmac",
  "lavalink-rs",
  "parking_lot",
@@ -741,6 +743,26 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-redoc",
+]
+
+[[package]]
+name = "fegod-notify"
+version = "5.5.0"
+dependencies = [
+ "anyhow",
+ "reqwest",
+ "serde",
+]
+
+[[package]]
+name = "fegod-player"
+version = "5.5.0"
+dependencies = [
+ "lavalink-rs",
+ "parking_lot",
+ "serenity",
+ "songbird",
+ "tokio",
 ]
 
 [[package]]

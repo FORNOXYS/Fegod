@@ -2,9 +2,9 @@ use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
 
 use super::dto::{Component, ComponentUpdate, Incident, WebhookPayload};
-use fegod_discord::discord::{
-    self, component_status_color, format_status, impact_color, status_emoji, Embed, EmbedField,
-    EmbedFooter, WebhookMessage,
+use fegod_notify::{
+    component_status_color, format_status, impact_color, send_webhook, status_emoji, Embed,
+    EmbedField, EmbedFooter, WebhookMessage,
 };
 
 use crate::AppState;
@@ -44,9 +44,7 @@ pub(super) async fn handle_claude_status_webhook(
         return StatusCode::OK;
     };
 
-    if let Err(e) =
-        discord::send_webhook(&state.client, &state.claude_status_webhook_url, &message).await
-    {
+    if let Err(e) = send_webhook(&state.client, &state.claude_status_webhook_url, &message).await {
         tracing::error!("Failed to send Discord webhook: {}", e);
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
@@ -169,9 +167,7 @@ fn parse_unix(s: &str) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fegod_discord::discord::{
-        COLOR_IDENTIFIED, COLOR_MAJOR_OUTAGE, COLOR_MONITORING, COLOR_RESOLVED,
-    };
+    use fegod_notify::{COLOR_IDENTIFIED, COLOR_MAJOR_OUTAGE, COLOR_MONITORING, COLOR_RESOLVED};
 
     const NOW: &str = "2026-07-09T12:00:00+00:00";
 

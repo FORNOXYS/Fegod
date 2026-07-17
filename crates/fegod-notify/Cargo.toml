@@ -1,0 +1,9 @@
+[package]
+name = "fegod-notify"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow = {workspace = true}
+reqwest = {workspace = true}
+serde = {workspace = true}

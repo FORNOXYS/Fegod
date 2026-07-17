@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use fegod_discord::{format_ms, get_loop_mode, PlayerData};
+use fegod_player::{format_ms, get_loop_mode, PlayerData};
 use serenity::model::id::GuildId;
 
 use crate::AppState;

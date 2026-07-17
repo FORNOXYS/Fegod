@@ -12,7 +12,9 @@ use tower_http::trace::TraceLayer;
 #[tokio::main]
 async fn main() {
     env::load_dotenv();
-    logging::init("fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=info");
+    logging::init(
+        "fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info",
+    );
 
     let port: u16 = env::optional("PORT")
         .and_then(|v| v.parse().ok())

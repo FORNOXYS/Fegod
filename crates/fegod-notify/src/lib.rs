@@ -1,3 +1,11 @@
+//! Outbound Discord-webhook notification types and helpers.
+//!
+//! This is a dependency-light leaf crate (reqwest + serde + anyhow only): the
+//! `WebhookMessage`/`Embed` payload shapes, status-page color/label/emoji
+//! mappings, and `send_webhook`. Adapter crates that need to post a Discord
+//! webhook (currently `fegod-http`) depend on this instead of pulling in the
+//! whole `fegod-discord` bot stack.
+
 use reqwest::Client;
 use serde::Serialize;
 

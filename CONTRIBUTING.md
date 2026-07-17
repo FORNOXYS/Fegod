@@ -19,6 +19,7 @@ Thank you for your interest in contributing. This guide covers the development w
   - [Adding Features](#adding-features)
     - [New slash command](#new-slash-command)
     - [New status provider](#new-status-provider)
+    - [New workspace crate](#new-workspace-crate)
   - [Questions](#questions)
 
 ---
@@ -235,6 +236,14 @@ See the [CLAUDE.md](CLAUDE.md#adding-a-new-status-provider) quick-reference. In 
 1. Create `crates/fegod-http/src/webhook/<name>/` with four files: `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` — following the `claude/` or `github/` module as a template.
 2. `mod.rs` re-exports `routes` and `ApiDoc` from `router.rs`.
 3. Register in `crates/fegod-http/src/webhook/mod.rs` (`mod <name>;`) and merge it in `crates/fegod-http/src/webhook/router.rs` (`routes()` + `api_doc()`).
+
+### New workspace crate
+
+Only add a crate when code is **shared by ≥2 crates** or **carries a heavy dependency**
+you don't want everywhere — otherwise it belongs in an existing crate. See
+[docs/crates.md → Adding a new crate](docs/crates.md#adding-a-new-crate) for the full
+checklist (workspace registration, the leaf-vs-adapter layering rules, and the CI guard
+that blocks a `fegod-http → fegod-discord` dependency).
 
 ---
 

@@ -1,0 +1,11 @@
+[package]
+name = "fegod-player"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+lavalink-rs = {workspace = true}
+parking_lot = {workspace = true}
+serenity = {workspace = true}
+songbird = {workspace = true}
+tokio = {workspace = true}

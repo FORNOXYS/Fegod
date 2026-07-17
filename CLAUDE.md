@@ -106,14 +106,23 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 
 **Workspace layout:**
 
-The repo is a Cargo workspace with one binary (`fegod`) and three library crates:
+The repo is a Cargo workspace with one binary (`fegod`) and five library crates.
+Two are dependency-light **leaf** crates holding shared types; two are **adapter**
+crates that talk to the outside world:
 
-- **`fegod-core`** — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
-- **`fegod-http`** — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-discord` for music helper types (`PlayerData`, `LoopMode`, `format_ms`) and the `discord` webhook helper.
-- **`fegod-discord`** — Discord bot framework, slash commands, Lavalink integration, and the `discord` module (Discord-channel `WebhookMessage`/`Embed` types, color/status constants, `send_webhook`). Exposes `start()` (runs the bot), `new_lavalink_handle()`, and re-exports the music helper types so `fegod-http` can read them.
+- **`fegod-core`** (leaf) — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
+- **`fegod-notify`** (leaf) — outbound Discord-webhook types + helpers (`WebhookMessage`/`Embed`, color/status constants, `send_webhook`). Deps: reqwest + serde + anyhow only. Consumed by `fegod-http`'s webhook forwarders.
+- **`fegod-player`** (leaf) — shared music-player state (`PlayerData`, `LoopMode`, `get_loop_mode`, `format_ms`). Deps: lavalink-rs / serenity / songbird / parking_lot / tokio. Read by both adapter crates.
+- **`fegod-http`** (adapter) — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-notify` (to send webhooks) and `fegod-player` (music state) — **not** on `fegod-discord`.
+- **`fegod-discord`** (adapter) — Discord bot framework, slash commands, Lavalink integration. Exposes `start()` (runs the bot) and `new_lavalink_handle()`; re-exports the `fegod-player` types from `music::helpers` so its bot commands import them unchanged.
 - **`fegod`** (root binary) — loads env, creates the Lavalink handle, builds `AppState`, runs `tokio::select! { http_router, bot }`.
 
-Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-discord` ← `fegod-http`; `fegod` depends on all three. No cycles.
+Dependency direction (downward only — no adapter-to-adapter edge): the leaf
+crates `fegod-core`/`fegod-notify`/`fegod-player` depend on nothing in-workspace;
+both adapters (`fegod-http`, `fegod-discord`) depend on leaf crates but **never on
+each other**; `fegod` depends on all of them. No cycles. CI enforces the
+"`fegod-http` must not depend on `fegod-discord`" edge via a `cargo tree` guard
+in the Backend job (issue #87).
 
 ```
 .
@@ -124,6 +133,10 @@ Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-d
     │   ├── lib.rs
     │   ├── env.rs                   — load_dotenv, require, optional
     │   └── logging.rs               — tracing_subscriber init
+    ├── fegod-notify/src/
+    │   └── lib.rs                   — WebhookMessage/Embed types, colors, send_webhook (reqwest+serde+anyhow)
+    ├── fegod-player/src/
+    │   └── lib.rs                   — PlayerData, LoopMode, get_loop_mode, format_ms
     ├── fegod-http/src/
     │   ├── lib.rs                   — pub fn build_router, api_doc
     │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink)
@@ -138,9 +151,8 @@ Dependency direction: `fegod-core` ← {`fegod-discord`, `fegod-http`}; `fegod-d
     │       ├── claude/{dto,handler,router,mod}.rs
     │       └── github/{dto,handler,router,mod}.rs
     └── fegod-discord/src/
-        ├── lib.rs                   — pub fn new_lavalink_handle, start; re-exports PlayerData/LoopMode/format_ms
+        ├── lib.rs                   — pub fn new_lavalink_handle, start; BotConfig
         ├── config.rs                — BotConfig::from_env
-        ├── discord.rs               — WebhookMessage/Embed types, colors, send_webhook
         ├── bot/
         │   ├── mod.rs               — Data, Error, Context, build_framework, check_channel
         │   └── commands/            — help, ping, api_docs, report, version, music/...
@@ -199,7 +211,7 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + Redux To
 
 1. Create `crates/fegod-http/src/webhook/<name>/` with `dto.rs`, `handler.rs`, `mod.rs`, `router.rs` following the `claude/` or `github/` pattern
 2. `dto.rs` — deserialization types; annotate with `#[derive(Deserialize)]` (add `ToSchema` for OpenAPI)
-3. `handler.rs` — handler function that verifies the request, builds a `fegod_discord::discord::WebhookMessage`, and calls `fegod_discord::discord::send_webhook`
+3. `handler.rs` — handler function that verifies the request, builds a `fegod_notify::WebhookMessage`, and calls `fegod_notify::send_webhook`
 4. `mod.rs` — `mod dto; mod handler; mod router; pub use router::{routes, ApiDoc};`
 5. `router.rs` — `routes()` returning `Router<AppState>` and `ApiDoc` struct with `#[derive(OpenApi)]`
 6. Register in `crates/fegod-http/src/webhook/mod.rs` (`mod <name>;`) and merge `<name>::routes()` / `<name>::ApiDoc::openapi()` in `crates/fegod-http/src/webhook/router.rs`
