@@ -54,7 +54,7 @@ serde = {version = "1", features = ["derive"]}
 serde_json = "1"
 serenity = {version = "0.12", default-features = false, features = ["client", "gateway", "rustls_backend", "model", "cache"]}
 sha2 = "0.10"
-songbird = {version = "0.5", features = ["serenity"]}
+songbird = {version = "0.6", features = ["serenity"]}
 tokio = {version = "1", features = ["full"]}
 tower-http = {version = "0.5", features = ["cors", "trace"]}
 tracing = "0.1"
