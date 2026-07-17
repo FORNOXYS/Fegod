@@ -262,7 +262,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
 - Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`, `chore/`)
 - Conventional commit format and types
-- PR workflow (open against `main`; squash-merge preferred)
-- Release process (bump `Cargo.toml` + `frontend/package.json` → fast-forward `release` → tag `vX.Y.Z`)
+- PR workflow (open against `main`; squash-merge preferred). **All changes reach `main` through a PR — never push directly.**
+- Release process — run `./scripts/bump-version.sh <version> --pr`, which opens a version-bump PR, squash-merges it, then tags `vX.Y.Z` on the merged commit. Never bump or tag directly on `main`.
 - Semantic versioning policy
 - Code standards enforced by the pre-commit hook

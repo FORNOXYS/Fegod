@@ -61,7 +61,7 @@ cargo build                                            # full build
 2. **Branch** off `main` using the naming convention below.
 3. **Develop** — run `cargo check` frequently for fast feedback.
 4. **Commit** using conventional commit messages.
-5. **Push** and open a pull request against `main`.
+5. **Push** and open a pull request against `main`. **Every change reaches `main` through a PR — never push (or tag) directly to `main`.** This includes release version bumps, which go through the `--pr` flow below.
 6. **Pass CI** — GitHub Actions runs `cargo fmt --check`, `cargo clippy -D warnings`, and a workspace build for backend changes, plus ESLint, `tsc --noEmit`, and `next build` for frontend changes. The hooks run the same checks locally — `.githooks/pre-commit` does the fast ones (fmt/lint/typecheck), and `.githooks/pre-push` runs the slower `cargo clippy` gate — so a clean push usually means green CI.
 7. **Merge** after at least one approval.
 
@@ -69,7 +69,7 @@ cargo build                                            # full build
 
 ## Version Control Flow
 
-This repo uses a **trunk-based flow** — all work lands in `main`, and production releases are tagged directly on `main`.
+This repo uses a **trunk-based flow** — all work lands in `main` **through a PR** (nothing is pushed to `main` directly), and production releases are cut with a version-bump PR that is tagged (`vX.Y.Z`) once merged.
 
 ```mermaid
 gitGraph
@@ -86,7 +86,8 @@ gitGraph
 ```
 
 Short-lived `feat/`, `fix/`, `docs/`, … branches each open a PR into `main`; releases
-are tagged (`vX.Y.Z`) directly on `main`.
+ride a `chore/release-vX.Y.Z` PR (opened by `bump-version.sh --pr`) that is tagged
+(`vX.Y.Z`) on its merged commit. Either way, `main` only ever moves via a merged PR.
 
 ### Branches
 
@@ -101,30 +102,30 @@ are tagged (`vX.Y.Z`) directly on `main`.
 
 ### Release Process
 
-1. All changes land in `main` via PRs.
-2. When ready to release, bump the version in `Cargo.toml`, `frontend/package.json` **and** `frontend/openapi.json` (they are kept in lockstep). Use `./scripts/bump-version.sh`, which edits all three files, refreshes `Cargo.lock`, and verifies lockstep in one shot:
+1. All changes land in `main` via PRs — **including the release version bump.** Never push or tag `main` by hand.
+2. When ready to release, run the script from a clean `main`. It bumps the version in `Cargo.toml`, `frontend/package.json` **and** `frontend/openapi.json` (kept in lockstep), refreshes `Cargo.lock`, verifies lockstep, then drives the whole release through GitHub:
    ```bash
-   ./scripts/bump-version.sh minor --pr           # PR-based: branch, bump, open PR, squash-merge, tag, push (needs gh)
-   ./scripts/bump-version.sh minor --tag --push   # direct-to-main: bump, commit, tag vX.Y.Z, push branch + tag
+   ./scripts/bump-version.sh minor --pr    # branch → bump → open PR → squash-merge → tag vX.Y.Z → push tag (needs gh)
    ```
-   Accepts an explicit `X.Y.Z` or a `major`/`minor`/`patch` keyword. `--pr` runs
-   the whole release through a GitHub PR from a clean `main` (opens the bump PR,
-   squash-merges it with `--admin`, then tags the merged commit and pushes the
-   tag) — use it when you want the bump to go through review/CI instead of
-   landing straight on `main`. Drop `--push` (or `--tag`) to stop earlier and
-   review first; run with no flags to just edit the files and print the git
-   commands. Equivalent manual steps:
+   Accepts an explicit `X.Y.Z` or a `major`/`minor`/`patch` keyword. `--pr` opens a
+   `chore/release-vX.Y.Z` branch, commits the bump, opens a PR against `main`,
+   squash-merges it with `--admin`, then tags the merged commit and pushes the tag
+   — so the bump goes through review/CI and `main` only advances via the merged PR.
+3. To stage the bump without releasing, run the script with **no release flags** —
+   it edits the three files and prints the git commands, so you can review, commit
+   on a branch, and open the PR yourself. What the script does under the hood:
    ```bash
    # Edit Cargo.toml:            [workspace.package] version = "X.Y.Z"
    # Edit frontend/package.json: "version": "X.Y.Z"
    cargo check  # updates Cargo.lock
    cargo run -p fegod-http --example openapi > frontend/openapi.json  # spec picks up the new version
+   git switch -c chore/release-vX.Y.Z
    git add Cargo.toml Cargo.lock frontend/package.json frontend/openapi.json
    git commit -m "chore: bump version to X.Y.Z"
-   git tag vX.Y.Z
-   git push origin main --tags
+   git push -u origin chore/release-vX.Y.Z      # then open a PR — never push straight to main
+   # after the PR merges, tag the merged commit:  git tag vX.Y.Z && git push origin vX.Y.Z
    ```
-3. Deploy the tag using `./scripts/deploy.sh vX.Y.Z`.
+4. Deploy the tag using `./scripts/deploy.sh vX.Y.Z`.
 
 ### Versioning
 
@@ -197,7 +198,7 @@ Rules:
 
 ## Pull Requests
 
-- Open PRs against `main`.
+- Open PRs against `main` — this is the **only** way changes reach `main`; direct pushes are not allowed.
 - Title should follow the same conventional commit format.
 - Keep PRs **focused** — one feature or fix per PR. Split unrelated changes.
 - Fill in what changed and why; CI must pass before merge.
