@@ -1,0 +1,47 @@
+name: release-please
+
+# Trunk-based release automation.
+#
+# On every push to main, release-please inspects the conventional-commit
+# history since the last tag and maintains a standing "chore: release X.Y.Z"
+# pull request. That PR bumps the version in lockstep across:
+#   - Cargo.toml  ([workspace.package] version)  + Cargo.lock   (rust updater)
+#   - frontend/package.json  ($.version)                        (json extra-file)
+#   - frontend/openapi.json  ($.info.version)                   (json extra-file)
+# and writes CHANGELOG.md from the commit history.
+#
+# Merging that PR creates the vX.Y.Z tag AND a published GitHub Release,
+# which is exactly the event deploy.yml already listens for
+# (`on: release: [published]`).
+#
+# ── IMPORTANT: deploy auto-trigger ──────────────────────────────────────────
+# A Release published with the default GITHUB_TOKEN does NOT trigger other
+# workflows (GitHub blocks recursive workflow runs). So with the token below,
+# deploy.yml will NOT fire automatically — you deploy via its manual
+# `workflow_dispatch` (Actions ▸ Deploy on Release ▸ Run, enter the new tag).
+# That keeps a deliberate human gate in front of production.
+#
+# To make deploy fully automatic instead, create a fine-grained PAT or GitHub
+# App token with `contents: write` + `pull-requests: write`, store it as the
+# secret RELEASE_PLEASE_TOKEN, and swap the `token:` line below. The Release it
+# then publishes WILL trigger deploy.yml.
+# ────────────────────────────────────────────────────────────────────────────
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+          # token: ${{ secrets.RELEASE_PLEASE_TOKEN }}   # ← uncomment for auto-deploy
+          token: ${{ secrets.GITHUB_TOKEN }}
