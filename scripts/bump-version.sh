@@ -134,6 +134,11 @@ if $do_pr; then
     echo "error: --pr needs a clean working tree — commit or stash first" >&2
     exit 1
   fi
+  if git -C "$repo_root" show-ref --tags --verify --quiet "refs/tags/v$new_version" \
+     || git -C "$repo_root" ls-remote --exit-code --tags origin "refs/tags/v$new_version" >/dev/null 2>&1; then
+    echo "error: tag v$new_version already exists — is this version already released?" >&2
+    exit 1
+  fi
 fi
 
 # --- Rewrite Cargo.toml: only the version line inside [workspace.package]. ---
@@ -193,6 +198,19 @@ if $do_pr; then
   cd "$repo_root"
   base_branch="$(git rev-parse --abbrev-ref HEAD)"
   release_branch="chore/release-v$new_version"
+
+  # Idempotent re-runs: clear any leftover release branch (and its PR) from a
+  # previous aborted attempt. Safe — the branch is ephemeral and, per the tag
+  # guard above, v$new_version is not released yet.
+  git fetch origin --quiet
+  if git ls-remote --exit-code --heads origin "$release_branch" >/dev/null 2>&1; then
+    echo "cleaning up leftover $release_branch from a previous run"
+    gh pr close "$release_branch" --delete-branch >/dev/null 2>&1 \
+      || git push origin --delete "$release_branch" >/dev/null 2>&1 || true
+  fi
+  if git show-ref --verify --quiet "refs/heads/$release_branch"; then
+    git branch -D "$release_branch" >/dev/null
+  fi
 
   echo "opening release PR: $release_branch -> $base_branch"
   git switch -c "$release_branch"
