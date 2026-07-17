@@ -1,7 +1,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use fegod_discord::LoopMode;
+use fegod_player::LoopMode;
 
 #[derive(Serialize, ToSchema)]
 pub struct TrackInfo {

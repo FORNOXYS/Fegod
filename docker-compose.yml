@@ -1,21 +1,83 @@
+# Local, self-contained Fegod stack: backend (API + Discord bot), frontend
+# (nginx-served static export), Lavalink (music), and Postgres (for the coming
+# DB/OAuth work — harmless until a build actually reads DATABASE_URL).
+#
+#   docker compose up -d --build           # whole stack
+#   docker compose up -d --build backend   # just the API + bot
+#   docker compose up -d lavalink postgres # just the infra deps for `cargo run`
+#
+# Backend secrets come from your existing .env (env_file below); the compose-only
+# overrides point the backend at the sibling containers by service DNS.
+
 services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4
+    restart: unless-stopped
+    environment:
+      # application.yml reads this; keep it in sync with LAVALINK_PASSWORD.
+      - _JAVA_OPTIONS=-Xmx512m
+    volumes:
+      - ./docker/lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    ports:
+      - "2333:2333"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -fsS -H 'Authorization: youshallnotpass' http://localhost:2333/version || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
   postgres:
-    image: postgres:16-alpine
-    container_name: fegod-postgres
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: fegod
       POSTGRES_PASSWORD: fegod
       POSTGRES_DB: fegod
+    volumes:
+      - fegod-pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
-    volumes:
-      - fegod-postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fegod -d fegod"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
+  backend:
+    build:
+      context: .
+      target: backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Reach the sibling containers by compose service DNS, overriding whatever
+      # localhost values .env carries for a bare-metal run.
+      PORT: "8080"
+      LAVALINK_HOST: "lavalink:2333"
+      LAVALINK_PASSWORD: "youshallnotpass"
+      DATABASE_URL: "postgresql://fegod:fegod@postgres:5432/fegod"
+    ports:
+      - "8080:8080"
+    depends_on:
+      lavalink:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+      args:
+        # Browser calls the backend directly on the host-published :8080.
+        NEXT_PUBLIC_BACKEND_URL: http://localhost:8080
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
 volumes:
-  fegod-postgres-data:
+  fegod-pgdata:

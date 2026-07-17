@@ -1,0 +1,31 @@
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  server:
+    password: "youshallnotpass"   # must match LAVALINK_PASSWORD in .env
+    sources:
+      # YouTube is handled by the youtube-source plugin below, not the
+      # (removed) built-in source — keep this false.
+      youtube: false
+      bandcamp: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      http: true
+      local: false
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.13.5"
+      repository: "https://maven.lavalink.dev/releases"
+
+plugins:
+  youtube:
+    enabled: true
+    # Client mix that is currently reliable; see the plugin README for updates.
+    clients: ["MUSIC", "ANDROID_VR", "WEB", "WEBEMBEDDED"]
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO

@@ -3,19 +3,28 @@ set -euo pipefail
 
 STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
 
+# Staged files a Rust format pass could touch.
+RUST_STAGED=$(echo "$STAGED" | grep -E '\.rs$|^Cargo\.(toml|lock)$|^clippy\.toml$|^rustfmt\.toml$' || true)
+
 # ── Rust ────────────────────────────────────────────────────────────────────────
-if echo "$STAGED" | grep -qE '\.rs$|^Cargo\.(toml|lock)$|^clippy\.toml$|^rustfmt\.toml$'; then
+# fmt only — the slow `cargo clippy --workspace --all-targets` gate runs in
+# .githooks/pre-push (and CI), so commits stay fast.
+if [[ -n "$RUST_STAGED" ]]; then
   echo ">>> cargo fmt"
   cargo fmt --all
-  git add -u
-
-  echo ">>> cargo clippy"
-  cargo clippy --workspace --all-targets -- -D warnings
+  # Re-stage ONLY the files this commit already staged, so reformatting is
+  # included without sweeping in unrelated working-tree edits — the old
+  # `git add -u` re-staged every modified tracked file.
+  echo "$RUST_STAGED" | while IFS= read -r f; do
+    [[ -n "$f" && -e "$f" ]] && git add -- "$f"
+  done
 fi
 
 # ── Frontend ────────────────────────────────────────────────────────────────────
 if echo "$STAGED" | grep -qE '^frontend/'; then
   echo ">>> frontend lint-staged"
+  # lint-staged reads its config from the "lint-staged" key in frontend/package.json.
+  # There is no husky here — this hook is the only thing that runs it.
   (cd frontend && bun x lint-staged --relative)
 
   echo ">>> frontend typecheck"

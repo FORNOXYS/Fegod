@@ -101,14 +101,22 @@ async fn feature(ctx: ApplicationContext<'_>) -> Result<(), Error> {
 /// Generate a title using Claude when an API key is configured; falls back to truncation.
 async fn ai_title(data: &Data, kind: &str, description: &str, prefix: &str) -> String {
     if let Some(api_key) = &data.anthropic_api_key {
-        match anthropic::generate_title(&data.http_client, api_key, kind, description).await {
+        match anthropic::generate_title(
+            &data.http_client,
+            api_key,
+            &data.anthropic_model,
+            kind,
+            description,
+        )
+        .await
+        {
             Ok(title) => return format!("{prefix}: {title}"),
             Err(e) => tracing::warn!("AI title generation failed, falling back: {}", e),
         }
     }
     format!(
         "{prefix}: {}",
-        description.chars().take(80).collect::<String>()
+        crate::util::truncate_chars(description, crate::util::TITLE_MAX_CHARS)
     )
 }
 
@@ -131,9 +139,12 @@ async fn create_github_issue(
         app_id,
         private_key,
         repo,
-        title,
-        body,
-        labels,
+        crate::util::github::NewIssue {
+            title,
+            body,
+            labels,
+            assignee: data.github_issue_assignee.as_deref(),
+        },
     )
     .await
     .map_err(|e| {

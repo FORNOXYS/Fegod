@@ -1,0 +1,25 @@
+# Keep the build context small and reproducible. The backend builder does
+# `COPY . .`, so anything not needed to build must be excluded here.
+.git
+.github
+.githooks
+
+# Rust build output (rebuilt inside the image via a cache mount)
+target
+
+# Frontend build output & deps (rebuilt inside the frontend-builder stage)
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/releases
+frontend/current
+frontend/previous
+
+# Secrets & local env — provided at runtime via env_file, never baked in
+.env
+frontend/.env
+
+# Editor / OS cruft
+.DS_Store
+**/.DS_Store
+*.log

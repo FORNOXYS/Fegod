@@ -1,9 +1,7 @@
 mod bot;
 mod config;
-pub mod discord;
 mod util;
 
-pub use bot::commands::music::helpers::{format_ms, LoopMode, PlayerData};
 pub use config::BotConfig;
 
 use lavalink_rs::prelude::LavalinkClient;
@@ -32,13 +30,17 @@ pub async fn start(
             app_id: cfg.github_app_id,
             private_key: cfg.github_private_key,
             repo: cfg.github_repo,
+            issue_assignee: cfg.github_issue_assignee,
         },
         bot::LavalinkConfig {
             host: cfg.lavalink_host,
             password: cfg.lavalink_password,
             handle: lavalink_handle,
         },
-        cfg.anthropic_api_key,
+        bot::AnthropicConfig {
+            api_key: cfg.anthropic_api_key,
+            model: cfg.anthropic_model,
+        },
     )
     .await
 }

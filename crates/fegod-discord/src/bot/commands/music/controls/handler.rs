@@ -1,6 +1,8 @@
-use super::super::helpers::{lavalink_guard, player_guard, shuffle_vec, LoopMode, PlayerData};
+use super::super::helpers::{
+    lavalink_guard, mutate_queue, player_guard, queue_tracks, replace_queue, shuffle_vec,
+    PlayerData,
+};
 use crate::bot::{check_channel, Context, Error};
-use lavalink_rs::player_context::PlayerContext;
 
 /// Pause the currently playing track.
 #[poise::command(slash_command, guild_only, check = "check_channel")]
@@ -85,12 +87,11 @@ pub async fn skip(
     if amount > 1 {
         // Remove (amount - 1) tracks from the front of the queue so skip() lands on
         // the correct track after the current one is dropped.
-        let queue_ref = player.get_queue();
-        let mut tracks: Vec<_> = queue_ref.get_queue().await?.into_iter().collect();
-        let to_drain = (amount - 1).min(tracks.len());
-        tracks.drain(0..to_drain);
-        let _ = queue_ref.clear();
-        queue_ref.append(tracks.into())?;
+        mutate_queue(&player, |tracks| {
+            let to_drain = (amount - 1).min(tracks.len());
+            tracks.drain(0..to_drain);
+        })
+        .await?;
     }
 
     player.skip()?;
@@ -119,7 +120,7 @@ pub async fn music_loop(ctx: Context<'_>) -> Result<(), Error> {
     };
 
     let new_mode = {
-        let mut mode = data.loop_mode.lock().unwrap();
+        let mut mode = data.loop_mode.lock();
         *mode = mode.cycle();
         *mode
     };
@@ -143,8 +144,7 @@ pub async fn shuffle(ctx: Context<'_>) -> Result<(), Error> {
         ctx.author().name
     );
 
-    let queue_ref = player.get_queue();
-    let mut tracks: Vec<_> = queue_ref.get_queue().await?.into_iter().collect();
+    let mut tracks = queue_tracks(&player).await?;
 
     if tracks.is_empty() {
         ctx.send(
@@ -158,19 +158,9 @@ pub async fn shuffle(ctx: Context<'_>) -> Result<(), Error> {
 
     let count = tracks.len();
     shuffle_vec(&mut tracks);
-    let _ = queue_ref.clear();
-    queue_ref.append(tracks.into())?;
+    replace_queue(&player, tracks)?;
 
     ctx.say(format!("🔀 Queue shuffled ({count} tracks)."))
         .await?;
     Ok(())
-}
-
-/// Returns the current loop mode for a player (or Off if unavailable).
-pub fn get_loop_mode(player: &PlayerContext) -> LoopMode {
-    player
-        .data::<PlayerData>()
-        .ok()
-        .map(|d| *d.loop_mode.lock().unwrap())
-        .unwrap_or(LoopMode::Off)
 }

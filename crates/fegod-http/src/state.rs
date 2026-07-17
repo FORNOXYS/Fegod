@@ -1,9 +1,10 @@
 use fegod_db::DatabaseConnection;
 use lavalink_rs::prelude::LavalinkClient;
 use oauth2::basic::BasicClient;
+use parking_lot::Mutex;
 use reqwest::Client;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use crate::auth::AuthConfig;

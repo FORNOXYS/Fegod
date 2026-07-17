@@ -7,7 +7,7 @@ import { LogIn, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardCap } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { backend_url } from "@/lib/backend";
+import { backendUrl } from "@/lib/backend";
 import {
   useLoginMutation,
   useRegisterMutation,
@@ -90,12 +90,12 @@ function LoginInner() {
 
             <div className="flex flex-col gap-2.5 mb-5">
               <Button asChild variant="elevated" className="w-full">
-                <a href={`${backend_url}/api/auth/login/discord`}>
+                <a href={`${backendUrl}/api/auth/login/discord`}>
                   Continue with Discord
                 </a>
               </Button>
               <Button asChild variant="elevated" className="w-full">
-                <a href={`${backend_url}/api/auth/login/github`}>
+                <a href={`${backendUrl}/api/auth/login/github`}>
                   Continue with GitHub
                 </a>
               </Button>

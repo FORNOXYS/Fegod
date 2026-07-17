@@ -14,17 +14,19 @@ struct ContentBlock {
 pub async fn generate_title(
     client: &reqwest::Client,
     api_key: &str,
+    model: &str,
     kind: &str,
     description: &str,
 ) -> anyhow::Result<String> {
     let prompt = format!(
-        "Generate a concise GitHub issue title (under 60 characters, no quotes) for the following \
-         {kind}. The title should clearly summarize the issue without a prefix like \"Bug:\" or \
-         \"Feature:\". Return only the title text.\n\n{description}"
+        "Generate a concise GitHub issue title (under {max} characters, no quotes) for the \
+         following {kind}. The title should clearly summarize the issue without a prefix like \
+         \"Bug:\" or \"Feature:\". Return only the title text.\n\n{description}",
+        max = super::TITLE_MAX_CHARS,
     );
 
     let body = serde_json::json!({
-        "model": "claude-haiku-4-5-20251001",
+        "model": model,
         "max_tokens": 100,
         "messages": [{"role": "user", "content": prompt}]
     });
@@ -53,6 +55,6 @@ pub async fn generate_title(
         .filter(|t| !t.is_empty())
         .ok_or_else(|| anyhow::anyhow!("Anthropic returned empty response"))?;
 
-    // Truncate to 60 chars as a safety net
-    Ok(title.chars().take(80).collect())
+    // Truncate as a safety net, matching the length the prompt asked for.
+    Ok(super::truncate_chars(&title, super::TITLE_MAX_CHARS))
 }

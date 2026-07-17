@@ -36,5 +36,10 @@ target
 server.pid
 server.log
 
+# Pre-migration database backups written by scripts/deploy.sh (issue #101)
+/backups/
+
 # Claude
-.claude/settings.local.json
+.claude/
+!.claude/.gitkeep
+!.claude/.settings.json

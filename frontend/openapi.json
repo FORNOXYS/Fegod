@@ -1,0 +1,753 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fegod",
+    "description": "Discord bot and webhook gateway for FORNOXYS.",
+    "contact": {
+      "name": "FORNOXYS",
+      "url": "https://github.com/FORNOXYS/Fegod"
+    },
+    "license": {
+      "name": ""
+    },
+    "version": "5.5.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Server is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/{guild_id}/loop": {
+      "post": {
+        "tags": [
+          "Music"
+        ],
+        "summary": "Cycle loop mode: Off → Track → Queue → Off.",
+        "operationId": "cycle_loop",
+        "parameters": [
+          {
+            "name": "guild_id",
+            "in": "path",
+            "description": "Discord guild (server) ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active player",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Music service not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/{guild_id}/now-playing": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "summary": "Get the current now-playing state for a guild.",
+        "operationId": "now_playing",
+        "parameters": [
+          {
+            "name": "guild_id",
+            "in": "path",
+            "description": "Discord guild (server) ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowPlayingResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Music service not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/{guild_id}/pause": {
+      "post": {
+        "tags": [
+          "Music"
+        ],
+        "summary": "Toggle pause/resume for the current track.",
+        "operationId": "toggle_pause",
+        "parameters": [
+          {
+            "name": "guild_id",
+            "in": "path",
+            "description": "Discord guild (server) ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active player",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Music service not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/{guild_id}/skip": {
+      "post": {
+        "tags": [
+          "Music"
+        ],
+        "summary": "Skip the current track.",
+        "operationId": "skip",
+        "parameters": [
+          {
+            "name": "guild_id",
+            "in": "path",
+            "description": "Discord guild (server) ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active player",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Music service not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/{guild_id}/stop": {
+      "post": {
+        "tags": [
+          "Music"
+        ],
+        "summary": "Stop playback and destroy the player (bot stays in voice channel).",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "name": "guild_id",
+            "in": "path",
+            "description": "Discord guild (server) ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active player",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Music service not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhook/claude": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "operationId": "handle_claude_status_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Event received and forwarded to Discord"
+          },
+          "500": {
+            "description": "Failed to forward event to Discord"
+          }
+        }
+      }
+    },
+    "/webhook/github": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "operationId": "handle_github_webhook",
+        "parameters": [
+          {
+            "name": "x-github-event",
+            "in": "header",
+            "description": "GitHub event type (`issues`, `pull_request`, `push`, `release`, `watch`, `fork`, `create`, `delete`, `pull_request_review`, `ping`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-hub-signature-256",
+            "in": "header",
+            "description": "HMAC-SHA256 hex digest of the payload prefixed with `sha256=`",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Raw GitHub webhook payload (JSON)",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Event received and processed"
+          },
+          "400": {
+            "description": "Missing or invalid `x-github-event` header or payload"
+          },
+          "401": {
+            "description": "Signature verification failed"
+          },
+          "500": {
+            "description": "Failed to forward event to Discord"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActionResponse": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Component": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "One of: operational, degraded_performance, partial_outage, major_outage, under_maintenance"
+          }
+        }
+      },
+      "ComponentUpdate": {
+        "type": "object",
+        "description": "Same Statuspage payload family as the structs above; both fields are read by\nthe handler, so no `#[allow(dead_code)]` is needed here.",
+        "properties": {
+          "new_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "old_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always \"ok\" when the server is running."
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "RFC 3339 timestamp of when this response was generated."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Incident": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "impact": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of: critical, major, minor, maintenance"
+          },
+          "incident_updates": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IncidentUpdate"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shortlink": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "One of: investigating, identified, monitoring, resolved"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "IncidentUpdate": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "LoopModeDto": {
+        "type": "string",
+        "enum": [
+          "off",
+          "track",
+          "queue"
+        ]
+      },
+      "Meta": {
+        "type": "object",
+        "properties": {
+          "documentation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unsubscribe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NowPlayingResponse": {
+        "type": "object",
+        "required": [
+          "playing",
+          "paused",
+          "loop_mode"
+        ],
+        "properties": {
+          "loop_mode": {
+            "$ref": "#/components/schemas/LoopModeDto"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "playing": {
+            "type": "boolean",
+            "description": "Whether a track is currently loaded."
+          },
+          "track": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TrackInfo"
+              }
+            ]
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status_indicator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TrackInfo": {
+        "type": "object",
+        "required": [
+          "title",
+          "author",
+          "position_ms",
+          "length_ms",
+          "position_fmt",
+          "length_fmt",
+          "is_stream"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "is_stream": {
+            "type": "boolean"
+          },
+          "length_fmt": {
+            "type": "string",
+            "description": "Human-readable length string."
+          },
+          "length_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total track length in milliseconds (0 for live streams).",
+            "minimum": 0
+          },
+          "position_fmt": {
+            "type": "string",
+            "description": "Human-readable position string (e.g. \"01:23\")."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current playback position in milliseconds.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "WebhookPayload": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Component"
+              }
+            ]
+          },
+          "component_update": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ComponentUpdate"
+              }
+            ]
+          },
+          "incident": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Incident"
+              }
+            ]
+          },
+          "meta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Meta"
+              }
+            ]
+          },
+          "page": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Page"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "System",
+      "description": "Server health"
+    },
+    {
+      "name": "Music",
+      "description": "Music player control"
+    },
+    {
+      "name": "Webhooks",
+      "description": "Incoming status-provider webhooks"
+    }
+  ]
+}

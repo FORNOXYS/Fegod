@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The slow, whole-workspace clippy gate runs here — once per push — instead of
+# on every commit. CI also gates clippy on every PR; this is the local
+# fast-feedback copy that keeps `git commit` snappy (see .githooks/pre-commit).
+echo ">>> cargo clippy (pre-push)"
+cargo clippy --workspace --all-targets -- -D warnings
+
+# Layering guard (issue #99) — cheap `cargo metadata` check; also gated in CI.
+echo ">>> crate layering (pre-push)"
+"$(git rev-parse --show-toplevel)/scripts/check-layering.sh"
+
+echo ">>> pre-push checks passed"

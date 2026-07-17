@@ -3,17 +3,20 @@ use fegod_core::{env, logging};
 use fegod_discord::BotConfig;
 use fegod_http::auth::{build_oauth_clients, AuthConfig};
 use fegod_http::{AppState as HttpState, HttpConfig};
+use parking_lot::Mutex;
 use reqwest::Client;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 #[tokio::main]
 async fn main() {
     env::load_dotenv();
-    logging::init("fegod=info,fegod_discord=info,fegod_http=info,fegod_db=info,fegod_core=info,tower_http=debug");
+    logging::init(
+        "fegod=info,fegod_discord=info,fegod_http=info,fegod_db=info,fegod_migration=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info",
+    );
 
     let port: u16 = env::optional("PORT")
         .and_then(|v| v.parse().ok())
@@ -77,9 +80,22 @@ async fn main() {
         addr
     );
 
+    // Bind up front so a failure (usually the port already being in use) prints
+    // a readable message instead of a panic backtrace from inside the task.
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::error!(
+                "Failed to bind HTTP server to {addr}: {e} (is port {port} already in use?)"
+            );
+            return;
+        }
+    };
+
     let http_task = tokio::spawn(async move {
-        let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-        axum::serve(listener, app).await.unwrap();
+        if let Err(e) = axum::serve(listener, app).await {
+            tracing::error!("HTTP server error: {e}");
+        }
     });
 
     let bot_task = tokio::spawn(async move {

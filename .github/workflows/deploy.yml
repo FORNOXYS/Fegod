@@ -23,7 +23,7 @@ on:
 jobs:
   deploy:
     name: Deploy to production
-    runs-on: fegod-dc-bot-server
+    runs-on: fegod-server
     environment: production
     defaults:
       run:

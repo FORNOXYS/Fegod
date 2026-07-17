@@ -65,12 +65,12 @@ The Rust binary serves only `/api/*` and `/webhook/*`. Everything else (home pag
 
 ## Requirements
 
-- Rust 1.75+ (workspace uses edition 2021)
+- Rust 1.95 — pinned via `rust-toolchain.toml` (workspace uses edition 2021)
 - [Bun](https://bun.sh) (for the Next.js frontend)
 - A Discord bot token
 - A Discord channel webhook URL (for Claude status alerts)
 - A public HTTPS endpoint (for the status provider to reach)
-- *(Optional)* A Lavalink v4.2+ server for music playback
+- *(Optional)* A Lavalink v4.2+ server for music playback — see [docs/lavalink.md](docs/lavalink.md)
 
 ## Setup
 
@@ -127,8 +127,14 @@ Subsequent deploys (pull → build frontend + backend → restart):
 ./scripts/deploy.sh                   # full
 ./scripts/deploy.sh --frontend-only   # frontend only (no service restart)
 ./scripts/deploy.sh --backend-only    # backend only (skip frontend build)
+./scripts/deploy.sh --rollback        # repoint frontend to the previous release (instant)
 ./scripts/deploy.sh v1.2.0            # checkout tag, full deploy
 ```
+
+The frontend deploys atomically: each build is published to
+`frontend/releases/<ref>/` and a `frontend/current` symlink (which nginx serves)
+is flipped to it in one step, so a failed build never corrupts the live site.
+`--rollback` repoints that symlink to the previous release instantly.
 
 **6. Register the webhook on Statuspage**
 
@@ -139,6 +145,20 @@ https://YOUR_PUBLIC_HOST/webhook/claude
 ```
 
 Or use the `/api-docs` Discord command to get the full base URL.
+
+## Run with Docker
+
+For local dev or disaster recovery, a multi-stage [`Dockerfile`](Dockerfile) and
+[`docker-compose.yml`](docker-compose.yml) bring up the backend, frontend,
+Lavalink, and Postgres with only Docker installed:
+
+```bash
+cp .env.example .env          # add your Discord token + webhook
+docker compose up -d --build  # backend :8080, frontend :3000, lavalink, postgres
+```
+
+Full guide — build targets, subsets, and gotchas — in [docs/docker.md](docs/docker.md).
+Production still uses the systemd deploy (`scripts/deploy.sh`).
 
 ## Environment variables
 
@@ -155,11 +175,13 @@ Or use the `/api-docs` Discord command to get the full base URL.
 | `GITHUB_APP_ID`                     | No       | —                                                                        | GitHub App ID (numeric or client ID like `Iv1.xxx`)         |
 | `GITHUB_APP_PRIVATE_KEY`            | No       | —                                                                        | GitHub App private key PEM (supports `\n` escape sequences) |
 | `GITHUB_REPO`                       | No       | —                                                                        | GitHub repo in `owner/repo` format for issue creation       |
+| `GITHUB_ISSUE_ASSIGNEE`             | No       | —                                                                        | GitHub username auto-assigned to `/report` issues (unset ⇒ none) |
 | `GITHUB_WEBHOOK_SECRET`             | No       | —                                                                        | Secret for verifying `X-Hub-Signature-256` from GitHub      |
-| `LAVALINK_HOST`                     | No       | —                                                                        | Lavalink server URL (e.g. `localhost:2333`)                 |
+| `LAVALINK_HOST`                     | No       | —                                                                        | Lavalink server URL (e.g. `localhost:2333`) — see [docs/lavalink.md](docs/lavalink.md) |
 | `LAVALINK_PASSWORD`                 | No       | —                                                                        | Lavalink server password                                    |
 | `ANTHROPIC_API_KEY`                 | No       | —                                                                        | Anthropic API key for AI-generated `/report` titles         |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,tower_http=debug` | Log filter                                          |
+| `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`                                              | Model for AI-generated `/report` titles                     |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info` | Log filter                     |
 
 ### Frontend (`frontend/.env`)
 
@@ -177,19 +199,21 @@ Or use the `/api-docs` Discord command to get the full base URL.
 
 ## Project layout
 
-A Cargo workspace with a single binary (`fegod`) and three library crates, plus an independent Next.js frontend:
+A Cargo workspace with a single binary (`fegod`) and five library crates, plus an independent Next.js frontend. The crates split into dependency-light **leaf** crates (shared types, depend on nothing else in the workspace) and **adapter** crates that talk to the outside world — adapters depend on leaf crates but never on each other:
 
 ```
 .
 ├── src/main.rs                       — env, AppState, tokio::select!(http, bot)
 ├── crates/
-│   ├── fegod-core/                   — env helpers + tracing init
-│   ├── fegod-http/                   — /api/* (health, music) + /webhook/* (claude, github)
-│   └── fegod-discord/                — Discord bot, slash commands, Lavalink, Discord webhook helper
+│   ├── fegod-core/       leaf        — env helpers + tracing init
+│   ├── fegod-notify/     leaf        — Discord-webhook types + send_webhook (reqwest/serde/anyhow)
+│   ├── fegod-player/     leaf        — music player state: PlayerData, LoopMode, get_loop_mode, format_ms
+│   ├── fegod-http/       adapter     — /api/* (health, music) + /webhook/* (claude, github); deps: fegod-notify, fegod-player
+│   └── fegod-discord/    adapter     — Discord bot, slash commands, Lavalink; deps: fegod-player
 └── frontend/                         — Next.js 15 (React, Tailwind, Redux Toolkit, lucide-react)
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the deeper architecture walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+See [docs/crates.md](docs/crates.md) for the per-crate responsibilities, the dependency-layering rules, and a step-by-step guide to **adding a new crate**. [CLAUDE.md](CLAUDE.md) has the deeper architecture walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) covers the contribution workflow.
 
 ## Development
 

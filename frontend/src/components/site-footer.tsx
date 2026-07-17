@@ -18,7 +18,7 @@ export function SiteFooter({ links }: SiteFooterProps) {
           {i > 0 && <span className="text-border-hi select-none">·</span>}
           <Link
             href={link.href}
-            {...(link.external ? { target: '_blank', rel: 'noopener' } : {})}
+            {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             className="text-text3 no-underline transition-colors duration-150 hover:text-c-blue"
           >
             {link.label}

@@ -6,7 +6,8 @@ version.workspace = true
 [dependencies]
 fegod-core = {workspace = true}
 fegod-db = {workspace = true}
-fegod-discord = {workspace = true}
+fegod-notify = {workspace = true}
+fegod-player = {workspace = true}
 anyhow = {workspace = true}
 argon2 = {workspace = true}
 async-trait = {workspace = true}
@@ -16,6 +17,7 @@ chrono = {workspace = true}
 hmac = {workspace = true}
 lavalink-rs = {workspace = true}
 oauth2 = {workspace = true}
+parking_lot = {workspace = true}
 password-hash = {workspace = true}
 reqwest = {workspace = true}
 sea-orm = {workspace = true}
