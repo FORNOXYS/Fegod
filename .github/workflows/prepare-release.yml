@@ -94,13 +94,22 @@ jobs:
         env:
           # GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}   # ← swap in for CI-on-PR
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          BRANCH: ${{ steps.bump.outputs.branch }}
+          LEVEL: ${{ inputs.level }}
         run: |
+          # Build the body via heredoc so multi-line markdown stays valid YAML
+          # (a bare continuation line at column 0 would terminate the block scalar).
+          body="$(cat <<EOF
+          Automated release bump to \`$VERSION\` (\`$LEVEL\`), opened by the **Prepare release** button.
+
+          Bumps \`Cargo.toml\` + \`Cargo.lock\`, \`frontend/package.json\`, and \`frontend/openapi.json\` in lockstep via \`scripts/bump-version.sh\`.
+
+          Merging this PR triggers **tag-on-merge**, which creates \`v$VERSION\` and a GitHub Release.
+          EOF
+          )"
           gh pr create \
             --base main \
-            --head "${{ steps.bump.outputs.branch }}" \
-            --title "chore: bump version to ${{ steps.bump.outputs.version }}" \
-            --body "Automated release bump to \`${{ steps.bump.outputs.version }}\` (\`${{ inputs.level }}\`), opened by the **Prepare release** button.
-
-Bumps \`Cargo.toml\` + \`Cargo.lock\`, \`frontend/package.json\`, and \`frontend/openapi.json\` in lockstep via \`scripts/bump-version.sh\`.
-
-Merging this PR triggers **tag-on-merge**, which creates \`v${{ steps.bump.outputs.version }}\` and a GitHub Release."
+            --head "$BRANCH" \
+            --title "chore: bump version to $VERSION" \
+            --body "$body"
