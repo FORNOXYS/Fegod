@@ -185,6 +185,7 @@ async fn seed_default_permissions_and_roles(manager: &SchemaManager<'_>) -> Resu
         ("flags.write", "Toggle and edit feature flags"),
         ("settings.read", "Read system settings"),
         ("settings.write", "Edit system settings"),
+        ("audit.read", "Read the admin audit log"),
     ];
 
     for (codename, description) in perms {
@@ -226,6 +227,7 @@ async fn seed_default_permissions_and_roles(manager: &SchemaManager<'_>) -> Resu
         "flags.write",
         "settings.read",
         "settings.write",
+        "audit.read",
     ];
     let staff_perms = ["admin.access"];
 

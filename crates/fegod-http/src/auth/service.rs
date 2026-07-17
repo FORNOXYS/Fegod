@@ -160,6 +160,64 @@ pub async fn promote_to_superuser(db: &DatabaseConnection, user_id: i64) -> Resu
     Ok(())
 }
 
+/// All permission codenames granted to `user_id` via their roles (no superuser
+/// shortcut — a superuser has *every* permission, so callers must check
+/// `is_superuser` separately). Used to enforce no-privilege-escalation when a
+/// non-superuser admin grants roles.
+pub async fn permission_codenames_for_user(
+    db: &DatabaseConnection,
+    user_id: i64,
+) -> Result<Vec<String>> {
+    use fegod_db::entities::permission;
+    let perms = permission::Entity::find()
+        .join(
+            JoinType::InnerJoin,
+            permission::Relation::RolePermission.def(),
+        )
+        .join(JoinType::InnerJoin, role_permission::Relation::Role.def())
+        .join(JoinType::InnerJoin, role::Relation::UserRole.def())
+        .filter(user_role::Column::UserId.eq(user_id))
+        .all(db)
+        .await?;
+    Ok(perms.into_iter().map(|p| p.codename).collect())
+}
+
+/// All permission codenames conferred by any of `role_ids`.
+pub async fn permission_codenames_for_roles(
+    db: &DatabaseConnection,
+    role_ids: &[i64],
+) -> Result<Vec<String>> {
+    if role_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    use fegod_db::entities::permission;
+    let perms = permission::Entity::find()
+        .join(
+            JoinType::InnerJoin,
+            permission::Relation::RolePermission.def(),
+        )
+        .filter(role_permission::Column::RoleId.is_in(role_ids.iter().copied()))
+        .all(db)
+        .await?;
+    Ok(perms.into_iter().map(|p| p.codename).collect())
+}
+
+/// Codenames for the given permission ids (order/duplicates not preserved).
+pub async fn permission_codenames_by_ids(
+    db: &DatabaseConnection,
+    ids: &[i64],
+) -> Result<Vec<String>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    use fegod_db::entities::permission;
+    let perms = permission::Entity::find()
+        .filter(permission::Column::Id.is_in(ids.iter().copied()))
+        .all(db)
+        .await?;
+    Ok(perms.into_iter().map(|p| p.codename).collect())
+}
+
 /// True if `user_id` has the given permission (superuser shortcut applies).
 pub async fn has_permission(db: &DatabaseConnection, user_id: i64, codename: &str) -> Result<bool> {
     let user = user::Entity::find_by_id(user_id)

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use utoipa::{OpenApi, ToSchema};
 
-use super::util::ensure_perm;
+use super::util::{ensure_can_grant_permissions, ensure_perm};
 use crate::auth::{AuthError, CurrentUser};
 use crate::{audit, AppState};
 
@@ -265,6 +265,8 @@ async fn set_permissions(
     Json(input): Json<SetPermissionsInput>,
 ) -> Result<Json<RoleDto>, AuthError> {
     ensure_perm(&state, &actor, "roles.write").await?;
+    // A non-superuser cannot grant a role permissions they don't hold themselves.
+    ensure_can_grant_permissions(&state, &actor, &input.permission_ids).await?;
 
     role::Entity::find_by_id(id)
         .one(&state.db)

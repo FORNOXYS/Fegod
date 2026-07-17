@@ -5,21 +5,23 @@ mod music;
 use crate::AppState;
 use axum::Router;
 
-/// Routes that do **not** sit behind `auth::require_auth`. Currently just
-/// `/api/health`, so liveness checks (load balancers, uptime monitors) can hit
-/// the server without credentials.
+/// Routes that do **not** sit behind `auth::require_auth`:
+/// - `/api/health` — liveness checks (load balancers, uptime monitors).
+/// - `/api/music/*` — the public `/music` web controller (surfaced via the
+///   `/music web` slash command) polls and drives playback anonymously with only
+///   a guild ID, exactly as on `main`. Keep it unauthenticated.
 pub fn public_routes() -> Router<AppState> {
-    Router::new().nest("/api", Router::new().nest("/health", health::routes()))
+    Router::new().nest(
+        "/api",
+        Router::new()
+            .nest("/health", health::routes())
+            .nest("/music", music::routes()),
+    )
 }
 
 /// Routes that require an authenticated session with `admin.access`.
 pub fn protected_routes() -> Router<AppState> {
-    Router::new().nest(
-        "/api",
-        Router::new()
-            .nest("/music", music::routes())
-            .nest("/admin", admin::routes()),
-    )
+    Router::new().nest("/api", Router::new().nest("/admin", admin::routes()))
 }
 
 pub fn api_doc() -> utoipa::openapi::OpenApi {

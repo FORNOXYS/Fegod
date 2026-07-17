@@ -21,7 +21,9 @@ pub async fn connect(database_url: &str) -> anyhow::Result<DatabaseConnection> {
         .idle_timeout(Duration::from_secs(60 * 10))
         .sqlx_logging(false);
 
+    // Do NOT interpolate `database_url` into the error — it carries the
+    // user:password and would leak into logs on any connection failure.
     Database::connect(opts)
         .await
-        .with_context(|| format!("connecting to database at {database_url}"))
+        .context("connecting to the Postgres database (check DATABASE_URL)")
 }

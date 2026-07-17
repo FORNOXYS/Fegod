@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use utoipa::{OpenApi, ToSchema};
 
-use super::util::ensure_perm;
+use super::util::{ensure_can_grant_roles, ensure_can_grant_superuser, ensure_perm};
 use crate::auth::{
     create_local_user, find_user_by_username, hash_password, promote_to_superuser, AuthError,
     CurrentUser,
@@ -85,6 +85,12 @@ async fn create(
     Json(input): Json<CreateUserInput>,
 ) -> Result<Json<UserListItem>, AuthError> {
     ensure_perm(&state, &actor, "users.write").await?;
+    // Prevent privilege escalation: a non-superuser cannot mint a superuser or
+    // assign roles more privileged than their own.
+    ensure_can_grant_superuser(&actor, input.is_superuser)?;
+    if let Some(ref role_ids) = input.role_ids {
+        ensure_can_grant_roles(&state, &actor, role_ids).await?;
+    }
 
     if input.username.trim().is_empty() {
         return Err(AuthError::BadRequest("username is required".into()));
@@ -259,6 +265,8 @@ async fn patch_user(
     Json(input): Json<UserPatch>,
 ) -> Result<Json<UserListItem>, AuthError> {
     ensure_perm(&state, &actor, "users.write").await?;
+    // Only a superuser may promote another account to superuser.
+    ensure_can_grant_superuser(&actor, input.is_superuser)?;
 
     if id == actor.0.id && input.is_superuser == Some(false) {
         return Err(AuthError::BadRequest(
@@ -360,6 +368,8 @@ async fn set_roles(
     Json(input): Json<SetRolesInput>,
 ) -> Result<Json<UserListItem>, AuthError> {
     ensure_perm(&state, &actor, "users.write").await?;
+    // A non-superuser cannot grant a role more privileged than their own.
+    ensure_can_grant_roles(&state, &actor, &input.role_ids).await?;
 
     user::Entity::find_by_id(id)
         .one(&state.db)
