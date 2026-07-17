@@ -45,7 +45,17 @@ bun run lint
 ./scripts/deploy.sh --backend-only     # backend only — skip frontend build
 ./scripts/deploy.sh --rollback         # repoint frontend to previous release (instant, no restart)
 ./scripts/deploy.sh v1.2.0             # checkout tag, full deploy
+
+# ── Docker (local dev / recovery — NOT the prod path) ──────────
+docker compose up -d --build           # backend :8080, frontend :3000, lavalink, postgres
+docker compose up -d lavalink postgres # just the infra deps for a bare-metal `cargo run`
+docker build --target backend -t fegod-backend .   # backend image only
 ```
+
+**Docker:** a two-target [`Dockerfile`](Dockerfile) (`backend` → slim binary,
+`frontend` → nginx static export) plus [`docker-compose.yml`](docker-compose.yml)
+(adds Lavalink + Postgres) exist for local dev and disaster recovery — see
+[docs/docker.md](docs/docker.md). Production is still the systemd deploy above.
 
 **Local dev workflow:** from the project root, run `./dev.sh` (both in parallel), `./dev.sh --frontend-only`, or `./dev.sh --backend-only`. The VS Code `dev (backend + frontend)` task does the same thing inside the editor. Open `http://localhost:3000` — Next.js hot-reloads frontend changes. The browser calls the Rust binary on `:8080` directly (the backend has a permissive `CorsLayer`). Set `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env` to point at a non-default backend.
 
