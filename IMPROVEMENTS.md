@@ -348,14 +348,20 @@ that lands and as more crates follow.
 
 Target shape (arrows = "depends on"):
 
-```
-                 fegod (binary)
-                /    |        \
-        fegod-http  fegod-discord  fegod-migration
-                \    |            /
-                 fegod-db  (entities, repos — no HTTP/Discord deps)
-                     |
-                 fegod-core  (env, logging, shared plain types)
+```mermaid
+flowchart TD
+    fegod["fegod (binary)"]
+    http[fegod-http]
+    discord[fegod-discord]
+    migration[fegod-migration]
+    db["fegod-db<br/><i>entities, repos — no HTTP/Discord deps</i>"]
+    core["fegod-core<br/><i>env, logging, shared plain types</i>"]
+
+    fegod --> http & discord & migration
+    http --> db
+    discord --> db
+    migration --> db
+    db --> core
 ```
 
 - **Leaf domain crates stay dependency-light.** `fegod-db` on the branch correctly
