@@ -50,8 +50,8 @@ pub(super) struct ApiDoc;
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(create))
-        .route("/:id", get(get_one).patch(patch_role).delete(delete_role))
-        .route("/:id/permissions", put(set_permissions))
+        .route("/{id}", get(get_one).patch(patch_role).delete(delete_role))
+        .route("/{id}/permissions", put(set_permissions))
 }
 
 #[utoipa::path(

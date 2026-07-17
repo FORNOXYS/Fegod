@@ -62,7 +62,7 @@ pub(super) struct ApiDoc;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new().route("/", get(list).post(create)).route(
-        "/:id",
+        "/{id}",
         get(get_one).patch(patch_setting).delete(delete_setting),
     )
 }

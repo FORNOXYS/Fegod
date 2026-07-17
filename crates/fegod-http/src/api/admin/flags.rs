@@ -67,7 +67,7 @@ pub(super) struct ApiDoc;
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(create))
-        .route("/:id", get(get_one).patch(patch_flag).delete(delete_flag))
+        .route("/{id}", get(get_one).patch(patch_flag).delete(delete_flag))
 }
 
 #[utoipa::path(
