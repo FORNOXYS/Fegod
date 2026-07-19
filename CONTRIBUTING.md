@@ -217,9 +217,24 @@ chore: upgrade axum to 0.8
 
 ## Issue Triage & Priority
 
-Every open issue carries exactly **one** priority label. Priority answers a single
-question — *"if we could only work on one thing next, does this move up or down?"* —
-and is judged on two axes:
+Triage uses GitHub's **native issue fields**, not labels: every open issue gets a
+**Type** (`Bug` / `Feature` / `Task`) and a **Priority** (`Urgent` / `High` /
+`Medium` / `Low`). Both fields surface automatically as columns in the
+[Fegod project](https://github.com/orgs/FORNOXYS/projects/1) — do **not**
+recreate them as labels or custom project fields.
+
+### Type
+
+| Type | Use for |
+| --- | --- |
+| `Bug` | Something that worked (or should work) is broken for users. |
+| `Feature` | A request, idea, or new functionality. |
+| `Task` | Process, tooling, tracking/umbrella issues, docs, housekeeping. |
+
+### Priority
+
+Priority answers a single question — *"if we could only work on one thing next,
+does this move up or down?"* — and is judged on two axes:
 
 - **Impact** — who is affected and how badly? A broken core feature for end users
   outranks an internal tooling gap; anything risking **data loss or a security
@@ -227,38 +242,40 @@ and is judged on two axes:
 - **Urgency** — does waiting make it worse? Bugs rot trust while they sit;
   a nice-to-have costs nothing to defer.
 
-### The labels
-
-| Label | Meaning | Rule of thumb |
+| Priority | Meaning | Rule of thumb |
 | --- | --- | --- |
-| `P0-critical` | Drop everything | A core feature is broken for users, data is at risk, or there's a security hole. Fix lands before any planned work continues. |
-| `P1-high` | Current milestone / critical path | User-facing bugs on secondary surfaces, and work that **blocks** other planned work (e.g. a PR in review that several issues wait on). Target: this release cycle. |
-| `P2-medium` | Should do soon | Clear value, but nothing breaks if it waits one or two cycles — observability, automation with real leverage, hardening follow-ups. |
-| `P3-low` | Backlog | Nice-to-haves, optional polish, and **net-new feature verticals** that must queue behind bugs and hardening. Also housekeeping (e.g. tracking issues that are effectively done and just need closing). |
+| `Urgent` | Drop everything | A core feature is broken for users, data is at risk, or there's a security hole. Fix lands before any planned work continues. |
+| `High` | Current milestone / critical path | User-facing bugs on secondary surfaces, and work that **blocks** other planned work (e.g. a PR in review that several issues wait on). Target: this release cycle. |
+| `Medium` | Should do soon | Clear value, but nothing breaks if it waits one or two cycles — observability, automation with real leverage, hardening follow-ups. |
+| `Low` | Backlog | Nice-to-haves, optional polish, and **net-new feature verticals** that must queue behind bugs and hardening. Also housekeeping (e.g. tracking issues that are effectively done and just need closing). |
 
 ### How to judge a new issue
 
 Walk down this list; the first match wins:
 
-1. **Does it break a core user-facing feature, lose data, or open a security hole?** → `P0-critical`.
+1. **Does it break a core user-facing feature, lose data, or open a security hole?** → `Urgent`.
    (For Fegod, "core" = the Discord bot's music playback and the webhook forwarders.)
-2. **Is it a user-facing bug on a secondary surface** (web UI, docs page, a single command edge case) **or does it block other planned work?** → `P1-high`.
-3. **Does it make operating or developing the project meaningfully better** (error tracking, backups, CI leverage) **without users noticing its absence today?** → `P2-medium`.
-4. **Everything else** — new feature ideas, optional process polish, deferred verticals → `P3-low`.
+2. **Is it a user-facing bug on a secondary surface** (web UI, docs page, a single command edge case) **or does it block other planned work?** → `High`.
+3. **Does it make operating or developing the project meaningfully better** (error tracking, backups, CI leverage) **without users noticing its absence today?** → `Medium`.
+4. **Everything else** — new feature ideas, optional process polish, deferred verticals → `Low`.
 
 Tie-breakers and conventions:
 
 - **Bugs outrank features** at the same impact level — platform/feature work must
   not bury user-reported breakage (see the ordering in roadmap issues).
-- **Effort is not priority.** A five-minute fix for a P3 stays P3; batch it
-  opportunistically. Conversely a hard P0 is still P0.
-- **Tracking/umbrella issues** inherit the priority of their most urgent unfinished
-  child; once the children ship, drop them to `P3-low` until they're closed.
+- **Effort is not priority.** A five-minute fix for a `Low` stays `Low`; batch it
+  opportunistically. Conversely a hard `Urgent` is still `Urgent`.
+- **Tracking/umbrella issues** are `Task`s and inherit the priority of their most
+  urgent unfinished child; once the children ship, drop them to `Low` until
+  they're closed.
 - **Re-triage is normal.** Priorities shift when circumstances do (e.g. Sentry
-  jumps in value once real users can log in). Adjust the label, don't debate the
+  jumps in value once real users can log in). Adjust the field, don't debate the
   history.
-- Issues filed via `/report bug` / `/report feature` arrive unlabeled — whoever
-  triages them assigns a priority using the rules above.
+- **Pull requests can't carry these fields** — GitHub's Type/Priority fields are
+  issue-only, so PR rows in the project show blank Priority. A PR's effective
+  priority is that of the highest-priority issue it closes.
+- Issues filed via `/report bug` / `/report feature` arrive untriaged — whoever
+  triages them sets both fields using the rules above.
 
 ---
 

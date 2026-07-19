@@ -262,7 +262,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
 - Branch naming conventions (`feat/`, `fix/`, `docs/`, `refactor/`, `chore/`)
 - Conventional commit format and types
-- Issue triage — every open issue gets one `P0-critical`…`P3-low` priority label (see [CONTRIBUTING.md §Issue Triage & Priority](CONTRIBUTING.md#issue-triage--priority))
+- Issue triage — every open issue gets a native **Type** (`Bug`/`Feature`/`Task`) and **Priority** (`Urgent`/`High`/`Medium`/`Low`) field, never priority labels (see [CONTRIBUTING.md §Issue Triage & Priority](CONTRIBUTING.md#issue-triage--priority))
 - PR workflow (open against `main`; squash-merge preferred). **All changes reach `main` through a PR — never push directly.**
 - Release process — run `./scripts/bump-version.sh <version> --pr`, which opens a version-bump PR, squash-merges it, then tags `vX.Y.Z` on the merged commit. Never bump or tag directly on `main`.
 - Semantic versioning policy
