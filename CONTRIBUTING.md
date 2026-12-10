@@ -298,6 +298,7 @@ Additional guidelines:
 - No `unwrap()` in production paths — use `?` or handle the error explicitly.
 - Keep modules focused. New slash commands go in `crates/fegod-discord/src/bot/commands/`, new status providers in `crates/fegod-http/src/webhook/`.
 - The Rust binary serves no HTML or static assets — it is a pure API + webhook server. All static assets live under `frontend/public/` and are served by Next.js (dev) / nginx (prod).
+- **Frontend API requests MUST live in `frontend/src/services/`.** Add endpoints to `services/endpoints/<feature>-endpoints.ts` via `api.injectEndpoints({ ... })` on the shared RTK Query base in `services/api.ts`, then consume the generated hooks (e.g. `useGetHealthQuery`) from components/pages. Do not call `fetch` / `axios` directly inside a component, page, hook, or `lib/` helper — every backend call goes through the services layer so caching, tags, credentials, and `NEXT_PUBLIC_BACKEND_URL` stay centralized.
 
 ---
 

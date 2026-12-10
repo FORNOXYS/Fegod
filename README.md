@@ -188,7 +188,21 @@ Production still uses the systemd deploy (`scripts/deploy.sh`).
 | `LAVALINK_PASSWORD`                 | No       | —                                                                        | Lavalink server password                                    |
 | `ANTHROPIC_API_KEY`                 | No       | —                                                                        | Anthropic API key for AI-generated `/report` titles         |
 | `ANTHROPIC_MODEL`                   | No       | `claude-haiku-4-5-20251001`                                              | Model for AI-generated `/report` titles                     |
-| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info` | Log filter                     |
+| `DATABASE_URL`                      | Yes      | —                                                                        | Postgres connection string (e.g. `postgresql://fegod:fegod@localhost:5432/fegod`) |
+| `MIGRATION_DIR`                     | No       | `crates/fegod-migration`                                                 | Where `sea-orm-cli migrate` finds the Migrator binary       |
+| `SESSION_SECRET`                    | No       | random per-restart                                                       | 64+ hex chars for session cookies; if unset, sessions invalidate on restart |
+| `CORS_ALLOWED_ORIGINS`              | No       | `http://localhost:3000`                                                  | Comma-separated origins allowed for credentialed CORS       |
+| `DISCORD_OAUTH_CLIENT_ID`           | No       | —                                                                        | Discord OAuth2 application client ID (enables Discord sign-in) |
+| `DISCORD_OAUTH_CLIENT_SECRET`       | No       | —                                                                        | Discord OAuth2 application client secret                    |
+| `GITHUB_OAUTH_CLIENT_ID`            | No       | —                                                                        | GitHub OAuth App client ID (enables GitHub sign-in)         |
+| `GITHUB_OAUTH_CLIENT_SECRET`        | No       | —                                                                        | GitHub OAuth App client secret                              |
+| `BOOTSTRAP_ADMIN_DISCORD_IDS`       | No       | —                                                                        | Comma-separated Discord user IDs auto-promoted to superuser on first login |
+| `BOOTSTRAP_ADMIN_USERNAMES`         | No       | —                                                                        | Comma-separated local usernames auto-promoted to superuser on register |
+| `ALLOWED_DISCORD_USER_IDS`          | No       | —                                                                        | If set, only these Discord IDs may sign in via Discord OAuth |
+| `ALLOWED_DISCORD_GUILD_IDS`         | No       | —                                                                        | If set, the Discord user must belong to one of these guilds |
+| `ALLOWED_DISCORD_ROLE_IDS`          | No       | —                                                                        | If set, the user must hold one of these roles (in the first allowed guild) |
+| `ALLOW_LOCAL_SIGNUP`                | No       | `false`                                                                  | Allow anyone to register a local account; otherwise only bootstrap admins |
+| `RUST_LOG`                          | No       | `fegod=info,fegod_discord=info,fegod_http=info,fegod_db=info,fegod_migration=info,fegod_core=info,fegod_notify=info,fegod_player=info,tower_http=info` | Log filter |
 
 ### Frontend (`frontend/.env`)
 

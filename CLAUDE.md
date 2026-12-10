@@ -14,9 +14,14 @@ commits stay fast (CI still gates clippy on every PR). `dev.sh` invokes setup
 idempotently, so anyone who starts via `./dev.sh` gets it for free.
 
 ```bash
-./scripts/setup.sh            # one-time: wire up pre-commit hooks
-cd frontend && bun install    # install frontend deps if you'll touch the UI
+./scripts/setup.sh                      # one-time: wire up pre-commit hooks
+cd frontend && bun install              # install frontend deps if you'll touch the UI
+docker compose up -d postgres           # start a local Postgres for dev
 ```
+
+The backend reads `DATABASE_URL` from `.env` and runs SeaORM migrations on
+boot — no manual migration step is required for local dev. To wipe the
+local database, `docker compose down -v && docker compose up -d postgres`.
 
 ## Commands
 
@@ -71,17 +76,27 @@ maintained in one place there so the two copies can't drift; the annotated
 `.env.example` / `frontend/.env.example` files are the other source of truth.
 Don't duplicate the table here — update README and the `.env.example` files.
 
+The DB/OAuth work adds `DATABASE_URL` (required), `SESSION_SECRET`,
+`CORS_ALLOWED_ORIGINS`, the `*_OAUTH_CLIENT_*` pairs, and the
+`ALLOWED_DISCORD_*` / `BOOTSTRAP_ADMIN_*` / `ALLOW_LOCAL_SIGNUP` allowlist knobs
+— all documented in `.env.example` and the README table.
+
 ## Architecture
 
 The Rust binary is a **pure API + webhook server** (no HTML). The frontend is an independent Next.js app, served by nginx in production and by `next dev` locally. The two are fully decoupled — neither needs the other to build or run.
 
 The binary runs two concurrent tasks via `tokio::select!`:
 
-1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs) and `/webhook/*`
+1. **HTTP server** (axum) — `/api/*` (REST + OpenAPI docs + `/api/auth/*`), and `/webhook/*`
 2. **Discord bot** (poise/serenity) — handles slash commands
 
+**Auth gating:** `/api/*` and `/api/docs` require a valid session with the
+`admin.access` permission (enforced by `auth::require_auth`). `/api/auth/*` is
+public so users can sign in. `/webhook/*` is public; signature verification
+on those endpoints (`X-Hub-Signature-256` for GitHub) is unchanged.
+
 ```
-GET  /api/docs                           →  utoipa_redoc (OpenAPI UI)
+GET  /api/docs                           →  utoipa_redoc (OpenAPI UI, auth required)
 POST /webhook/claude                    →  http::webhook::claude::handler::handle_claude_status_webhook
 POST /webhook/github                    →  http::webhook::github::handler::handle_github_webhook
 GET  /api/health                        →  http::api::health::handler::health
@@ -90,6 +105,13 @@ POST /api/music/{guild_id}/pause        →  http::api::music::handler::toggle_p
 POST /api/music/{guild_id}/skip         →  http::api::music::handler::skip
 POST /api/music/{guild_id}/stop         →  http::api::music::handler::stop
 POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_loop
+
+GET  /api/auth/login/{provider}         →  redirect to Discord/GitHub authorize URL
+GET  /api/auth/callback/{provider}      →  exchange code, find/create user, set session
+POST /api/auth/login                    →  local username+password (Argon2id) login
+POST /api/auth/register                 →  local registration (gated by ALLOW_LOCAL_SIGNUP / bootstrap)
+POST /api/auth/logout                   →  flush session
+GET  /api/auth/me                       →  current authenticated user (or 401)
 
 /help             →  bot::commands::help
 /ping             →  bot::commands::ping
@@ -116,32 +138,34 @@ POST /api/music/{guild_id}/loop         →  http::api::music::handler::cycle_lo
 
 **Workspace layout:**
 
-The repo is a Cargo workspace with one binary (`fegod`) and five library crates.
-Two are dependency-light **leaf** crates holding shared types; two are **adapter**
-crates that talk to the outside world:
+The repo is a Cargo workspace with one binary (`fegod`) and seven library crates,
+organized in tiers (FOUNDATION < DOMAIN < ADAPTER < BINARY) so dependencies only
+ever point downward:
 
-- **`fegod-core`** (leaf) — foundation: env helpers + tracing init. Two tiny modules; no app-specific deps.
-- **`fegod-notify`** (leaf) — outbound Discord-webhook types + helpers (`WebhookMessage`/`Embed`, color/status constants, `send_webhook`). Deps: reqwest + serde + anyhow only. Consumed by `fegod-http`'s webhook forwarders.
-- **`fegod-player`** (leaf) — shared music-player state (`PlayerData`, `LoopMode`, `get_loop_mode`, `format_ms`). Deps: lavalink-rs / serenity / songbird / parking_lot / tokio. Read by both adapter crates.
-- **`fegod-http`** (adapter) — every HTTP route the binary serves: REST API under `/api/*` (health + music) and webhook receivers under `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle). Depends on `fegod-notify` (to send webhooks) and `fegod-player` (music state) — **not** on `fegod-discord`.
-- **`fegod-discord`** (adapter) — Discord bot framework, slash commands, Lavalink integration. Exposes `start()` (runs the bot) and `new_lavalink_handle()`; re-exports the `fegod-player` types from `music::helpers` so its bot commands import them unchanged.
-- **`fegod`** (root binary) — loads env, creates the Lavalink handle, builds `AppState`, runs `tokio::select! { http_router, bot }`.
+- **`fegod-core`** (FOUNDATION) — env helpers + tracing init. Two tiny modules; no app-specific deps.
+- **`fegod-notify`** (DOMAIN) — outbound Discord-webhook types + helpers (`WebhookMessage`/`Embed`, color/status constants, `send_webhook`). Deps: reqwest + serde + anyhow only. Consumed by `fegod-http`'s webhook forwarders.
+- **`fegod-player`** (DOMAIN) — shared music-player state (`PlayerData`, `LoopMode`, `get_loop_mode`, `format_ms`). Deps: lavalink-rs / serenity / songbird / parking_lot / tokio. Read by both adapter crates.
+- **`fegod-db`** (DOMAIN) — Postgres layer: sea-orm entities (`user`, `oauth_account`, `role`, `permission`, `role_permission`, `user_role`, `feature_flag`, `setting`, `audit_log`) + `connect()`. Deps: sea-orm/serde/chrono only — **never** HTTP/Discord. No migration code (no dependency on `fegod-migration`).
+- **`fegod-http`** (ADAPTER) — every HTTP route the binary serves: REST `/api/*` (health + music + `/api/auth/*` OAuth/local login/session + `/api/admin/*` RBAC CRUD) and webhook receivers `/webhook/*` (claude + github). Owns the `AppState` (reqwest client, webhook URLs, secret, dedup map, Lavalink handle, `DatabaseConnection`, `AuthConfig`, OAuth clients, runtime config). Depends on `fegod-notify`, `fegod-player`, `fegod-db` — **not** on `fegod-discord`.
+- **`fegod-discord`** (ADAPTER) — Discord bot framework, slash commands, Lavalink integration. Exposes `start()` and `new_lavalink_handle()`; re-exports the `fegod-player` types from `music::helpers`. Depends on `fegod-player` — **not** on `fegod-http`.
+- **`fegod-migration`** (ADAPTER) — sea-orm migration crate. `src/lib.rs` exposes `Migrator` + `run_migrations(&db)`; `src/main.rs` is the `migration` binary that backs `sea-orm-cli migrate` (set `MIGRATION_DIR=crates/fegod-migration` in `.env`). Dated migration files live under `src/`. Depends on `fegod-db` for entity introspection.
+- **`fegod`** (BINARY) — loads env, connects the DB and runs migrations, builds OAuth clients, creates the Lavalink handle, builds `AppState`, sets up the session layer + CORS, runs `tokio::select! { http_router, bot }`.
 
-Dependency direction (downward only — no adapter-to-adapter edge): the leaf
-crates `fegod-core`/`fegod-notify`/`fegod-player` depend on nothing in-workspace;
-both adapters (`fegod-http`, `fegod-discord`) depend on leaf crates but **never on
-each other**; `fegod` depends on all of them. No cycles. CI (and the pre-push
-hook) enforce this with `scripts/check-layering.sh`: a `cargo metadata`-driven
-guard that assigns every crate a tier (FOUNDATION < DOMAIN < ADAPTER < BINARY),
-fails on any edge that isn't strictly downward (covering the original #87
-`fegod-http`↛`fegod-discord` edge), and fails on any unclassified `fegod-*` crate
-so new crates can't slip past the tooling (issues #99, #102). See
+Dependency direction (downward only — no adapter-to-adapter edge): the FOUNDATION/
+DOMAIN crates (`fegod-core`/`fegod-notify`/`fegod-player`/`fegod-db`) never depend on
+an adapter; the adapters (`fegod-http`, `fegod-discord`, `fegod-migration`) depend on
+lower tiers but **never on each other**; `fegod` depends on all of them. No cycles.
+CI (and the pre-push hook) enforce this with `scripts/check-layering.sh`: a
+`cargo metadata`-driven guard that assigns every crate a tier, fails on any edge
+that isn't strictly downward (covering the original #87 `fegod-http`↛`fegod-discord`
+edge), and fails on any unclassified `fegod-*` crate (issues #99, #102). See
 [docs/crates.md](docs/crates.md).
 
 ```
 .
 ├── Cargo.toml                       — [workspace] + the `fegod` binary
-├── src/main.rs                      — env, AppState, single Router, tokio::select!
+├── docker-compose.yml               — local Postgres (port 5432, fegod/fegod/fegod)
+├── src/main.rs                      — env, DB connect+migrate, AppState, session layer, CORS, tokio::select!
 └── crates/
     ├── fegod-core/src/
     │   ├── lib.rs
@@ -151,14 +175,32 @@ so new crates can't slip past the tooling (issues #99, #102). See
     │   └── lib.rs                   — WebhookMessage/Embed types, colors, send_webhook (reqwest+serde+anyhow)
     ├── fegod-player/src/
     │   └── lib.rs                   — PlayerData, LoopMode, get_loop_mode, format_ms
+    ├── fegod-db/src/
+    │   ├── lib.rs                   — pub fn connect (re-exports DatabaseConnection)
+    │   └── entities/                — user, oauth_account, role, permission, role_permission, user_role, feature_flag, setting, audit_log
+    ├── fegod-migration/src/
+    │   ├── lib.rs                   — pub struct Migrator + pub fn run_migrations + mod m2026… declarations
+    │   ├── main.rs                  — `migration` binary: cli::run_cli(Migrator)
+    │   └── m2026*.rs                — dated migration files (new ones land here via `sea-orm-cli migrate generate`)
     ├── fegod-http/src/
-    │   ├── lib.rs                   — pub fn build_router, api_doc
-    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink)
+    │   ├── lib.rs                   — pub fn build_router, build_session_layer, api_doc
+    │   ├── state.rs                 — AppState (client, webhook URLs, secret, seen_deliveries, lavalink, db, auth, oauth clients)
     │   ├── config.rs                — HttpConfig::from_env
     │   ├── api/
     │   │   ├── mod.rs               — nests health and music under /api
     │   │   ├── health/{dto,handler,router,mod}.rs
     │   │   └── music/{dto,handler,router,mod}.rs
+    │   ├── auth/
+    │   │   ├── mod.rs               — re-exports
+    │   │   ├── config.rs            — AuthConfig + build_oauth_clients
+    │   │   ├── error.rs             — AuthError → IntoResponse
+    │   │   ├── handler.rs           — login, register, logout, me, oauth start/callback handlers
+    │   │   ├── middleware.rs        — require_auth + CurrentUser request extension
+    │   │   ├── oauth.rs             — Discord/GitHub auth URL builders, code exchange, profile fetch, allowlist
+    │   │   ├── password.rs          — Argon2id hash/verify
+    │   │   ├── router.rs            — /api/auth/* router and OpenAPI doc
+    │   │   ├── service.rs           — DB ops: find_or_create_user_from_oauth, has_permission, promote_to_superuser
+    │   │   └── session.rs           — session-key constants + helpers (current_user_id, oauth state)
     │   └── webhook/
     │       ├── mod.rs               — mod claude; mod github; pub use router::{api_doc, routes}
     │       ├── router.rs            — nests claude+github routes under /webhook, merges their OpenAPI docs
@@ -213,6 +255,8 @@ frontend/                   — Next.js 15 frontend (React + Tailwind + Redux To
 
 **Frontend build:** `cd frontend && bun install && bun run build` writes a static export to `frontend/out/`. In production, **nginx serves `frontend/out/` directly** — the Rust binary is no longer involved in serving HTML. In development, run `bun run dev`; there is no dev proxy — the browser calls the Rust binary on `:8080` directly (permissive `CorsLayer`), at the URL from `NEXT_PUBLIC_BACKEND_URL` (default `http://localhost:8080`).
 
+**Frontend API convention (REQUIRED):** All backend API requests in the frontend MUST go through `frontend/src/services/`. Use the shared RTK Query base in `services/api.ts` and add new endpoints under `services/endpoints/<feature>-endpoints.ts` via `api.injectEndpoints({ ... })`. Components and pages must import the generated hooks (e.g. `useGetHealthQuery`) — never call `fetch`, `axios`, or hand-roll a request inline in a component, page, hook, or `lib/` helper. This keeps caching, tags, credentials, and `NEXT_PUBLIC_BACKEND_URL` resolution centralized.
+
 
 **Adding a new slash command** (see [CONTRIBUTING.md §New slash command](CONTRIBUTING.md#new-slash-command)):
 
@@ -255,6 +299,28 @@ Embed colors: incident `status` takes priority (investigating/identified/monitor
 - Idle players auto-disconnect after 5 minutes of inactivity
 - The `/music` web page polls `/api/music/{guild_id}/now-playing` for live status (via RTK Query)
 - `/music web` slash command surfaces the per-guild web controller URL to users
+
+**Runtime config (feature flags + settings):**
+
+- `feature_flags(key, enabled, payload jsonb, …)` and `settings(key, value jsonb, …)` are managed via the admin UI at `/admin/flags` and `/admin/settings`.
+- Backend code reads them through `state.runtime_config`, an in-memory cache loaded at boot and refreshed on every admin write:
+  - `state.runtime_config.flag_enabled("music.shuffle_v2")` — bool, false for unknown flags.
+  - `state.runtime_config.flag("...")` — `Option<FlagState>` if you also need the JSON payload.
+  - `state.runtime_config.setting::<usize>("music.max_queue_size")` — `Option<T>`, decoded from the stored JSON.
+  - `state.runtime_config.setting_or("music.max_queue_size", 50_usize)` — same with default.
+  - `state.runtime_config.setting_raw("...")` — raw `Option<serde_json::Value>` if you don't want to commit to a type.
+- Reads are sync (`std::sync::RwLock`) so they're safe on hot paths. Writes happen only from `/api/admin/*` handlers, which call `refresh_flag` / `refresh_setting` after each mutation.
+
+**Authentication & RBAC:**
+
+- All `/api/*` endpoints (including `/api/docs`) sit behind `auth::require_auth`. A request with no session gets 401; a session whose user lacks the `admin.access` permission gets 403.
+- Sessions are signed cookie sessions stored in Postgres via `tower-sessions-sqlx-store`. Cookie name: `session`. Lifetime: 7 days of inactivity. The `Secure` flag is set when `PUBLIC_URL` is `https`.
+- Two ways in: **OAuth** (Discord, GitHub) at `/api/auth/login/{provider}`, or **local username/password** at `POST /api/auth/login`. OAuth accounts are linked to `users` via the `oauth_accounts` table.
+- Authorization is permission-based: roles (default seeded: `admin`, `staff`) hold permissions (`admin.access`, `users.read/write`, `roles.read/write`, `flags.read/write`, `settings.read/write`); users get permissions through their roles. `is_superuser=true` shortcuts every check.
+- **Discord allowlist:** if `ALLOWED_DISCORD_USER_IDS`, `ALLOWED_DISCORD_GUILD_IDS`, or `ALLOWED_DISCORD_ROLE_IDS` are set, the OAuth callback rejects users that don't match. Role checks fetch `/users/@me/guilds/{guild_id}/member` (requires the `guilds.members.read` scope, which is requested by default).
+- **Bootstrapping the first admin** on a fresh deploy:
+  1. Set `BOOTSTRAP_ADMIN_DISCORD_IDS=<your-id>` and sign in with Discord — first login auto-promotes to superuser. *Or:*
+  2. Set `BOOTSTRAP_ADMIN_USERNAMES=<name>`, then `POST /api/auth/register` with that username (works even when `ALLOW_LOCAL_SIGNUP=false`). The new account is auto-promoted to superuser.
 
 ## Contribution & Version Control
 

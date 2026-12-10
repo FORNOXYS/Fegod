@@ -1,0 +1,20 @@
+[package]
+name = "fegod-migration"
+edition.workspace = true
+version.workspace = true
+
+[lib]
+name = "fegod_migration"
+path = "src/lib.rs"
+
+[[bin]]
+name = "migration"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = {workspace = true}
+async-trait = {workspace = true}
+fegod-db = {workspace = true}
+sea-orm = {workspace = true}
+sea-orm-migration = {workspace = true}
+tokio = {workspace = true}
