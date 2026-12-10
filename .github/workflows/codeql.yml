@@ -1,0 +1,50 @@
+name: CodeQL
+
+on:
+  # `push` on main keeps the baseline current so PR runs only report alerts the
+  # PR introduces; the weekly run picks up newly published queries.
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        # All three analyze source directly (build-mode: none) — no cargo or
+        # bun build needed.
+        language: [actions, javascript-typescript, rust]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # vendor/ holds third-party code (audiopus_sys) we don't maintain.
+          config: |
+            paths-ignore:
+              - vendor
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
